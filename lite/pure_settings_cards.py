@@ -19,9 +19,12 @@ if not os.path.isfile(SOURCE):
 text = open(SOURCE, encoding='utf-8').read()
 for title in ('ترجمة الصفحات', 'خط الترجمة وحجمها', 'محرك الترجمة ومفتاحه',
               'ترجمة الفصل كله', 'مكان ملفات الترجمة', 'سجل الترجمة'):
-    if 'SettingsCard("%s")' % title not in text:
-        print('cards: %s has no card titled %s' % (SOURCE, title))
+    if title not in text:
+        print('cards: %s has no page titled %s' % (SOURCE, title))
         sys.exit(1)
+if 'SettingsSectionScaffold(' not in text or 'SettingsPreferenceGroup(' not in text:
+    print('cards: %s does not use the app settings scaffolding' % SOURCE)
+    sys.exit(1)
 
 shutil.copyfile(SOURCE, TARGET)
 print('cards: six settings cards in place')
