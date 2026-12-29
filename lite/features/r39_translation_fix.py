@@ -108,9 +108,9 @@ rep(
 
 rep(
     VM,
-    '    }.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, DetailsPrimaryUiState())',
+    '    }.stateIn(stateScope, SharingStarted.Eagerly, DetailsPrimaryUiState())',
     '    }.combine(detailsLoadPhase) { state, phase -> state.copy(loadPhase = phase) }\n'
-    '        .stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, DetailsPrimaryUiState())',
+    '        .stateIn(stateScope, SharingStarted.Eagerly, DetailsPrimaryUiState())',
 )
 
 rep(
@@ -292,20 +292,20 @@ rep(
 
 rep(
     HEADER,
-    '''                if (isSupplementalMetadataSelected && hasSupplementalMetadataDescription) {
-                    SupplementalMetadataDescription(properties = visibleSupplementalMetadataProperties)
-                } else {
+    '''                    if (isSupplementalMetadataSelected && hasSupplementalMetadataDescription) {
+                        SupplementalMetadataDescription(properties = visibleSupplementalMetadataProperties)
+                    } else {
 ''',
-    '''                if (isDetailsLoading || detailsLoadFailed) {
-                    // Nothing to read yet: say what the screen is waiting on, or that it gave up.
-                    DetailsLoadStatusLine(
-                        sourceName = content?.source?.name,
-                        failed = detailsLoadFailed,
-                        onRetry = onRetryLoad,
-                    )
-                } else if (isSupplementalMetadataSelected && hasSupplementalMetadataDescription) {
-                    SupplementalMetadataDescription(properties = visibleSupplementalMetadataProperties)
-                } else {
+    '''                    if (isDetailsLoading || detailsLoadFailed) {
+                        // Nothing to read yet: say what the screen is waiting on, or that it gave up.
+                        DetailsLoadStatusLine(
+                            sourceName = content?.source?.name,
+                            failed = detailsLoadFailed,
+                            onRetry = onRetryLoad,
+                        )
+                    } else if (isSupplementalMetadataSelected && hasSupplementalMetadataDescription) {
+                        SupplementalMetadataDescription(properties = visibleSupplementalMetadataProperties)
+                    } else {
 ''',
 )
 
