@@ -62,7 +62,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleBenchmark --no-daemon --stacktrace \
+          ./gradlew :app:assembleStandardBenchmark --no-daemon --stacktrace --max-workers=4 \
             -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.keystore" \
             -PRELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
             -PRELEASE_KEY_ALIAS=pure \
@@ -75,8 +75,8 @@ jobs:
       - name: Collect APK
         run: |
           find src/app/build/outputs/apk -name "*.apk" -type f -printf "%p %s bytes\n"
-          APK=$(ls src/app/build/outputs/apk/benchmark/*arm64-v8a*.apk 2>/dev/null | head -1)
-          [ -n "$APK" ] || APK=$(ls src/app/build/outputs/apk/benchmark/*.apk | head -1)
+          APK=$(ls src/app/build/outputs/apk/standardBenchmark/*arm64-v8a*.apk 2>/dev/null | head -1)
+          [ -n "$APK" ] || APK=$(ls src/app/build/outputs/apk/standardBenchmark/*.apk | head -1)
           cp "$APK" /tmp/pure.apk
           ls -l /tmp/pure.apk
           sha256sum /tmp/pure.apk
