@@ -11,7 +11,7 @@ except ImportError:
     from PIL import Image, ImageDraw
 
 RES = 'app/src/main/res'
-ICON = 'assets/pure-icon-1024.png'
+ICON = 'pure/assets/pure-icon-1024.png'
 
 icon = Image.open(ICON).convert('RGBA')
 bgc = icon.getpixel((512, 60))
