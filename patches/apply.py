@@ -153,6 +153,27 @@ for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
        '</adaptive-icon>\n')
 step('launcher icons from assets/pure-icon-1024.png (background %s)' % bg_hex)
 
+# ---------------------------------------------------------------- manga only
+# The app already knows how to present itself as manga-only (the upstream pure edition's
+# UiEditionPolicy.mangaOnly drives the source picker, favourites filter, TVBox and schedule).
+# Pure keeps the standard edition's runtime (translation stays on) and only flips that policy.
+PROFILE = os.path.join(SRC, 'app/src/standard/kotlin/org/skepsun/kototoro/core/edition/EditionProfile.kt')
+wr(PROFILE, '''package org.skepsun.kototoro.core.edition
+
+import org.skepsun.kototoro.core.ui.edition.UiEditionPolicy
+
+object EditionProfile {
+    const val isPure: Boolean = false
+
+    /**
+     * Pure: manga only. The standard runtime is kept (translation stays on), and the UI is told to
+     * present manga only, so the video and novel sources are never offered.
+     */
+    val uiPolicy: UiEditionPolicy = UiEditionPolicy.Standard.copy(mangaOnly = true)
+}
+''')
+step('manga only: video and novel sources hidden from the UI')
+
 # ------------------------------------------------- selected chapter: navy frame
 # Ahmed, 2026-12-21: a selected chapter is outlined in a dark navy frame, not tinted.
 CARD = os.path.join(SRC, 'core-ui/src/commonMain/kotlin/org/skepsun/kototoro/core/ui/chapters/ChapterItemCard.kt')
