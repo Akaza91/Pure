@@ -32,8 +32,7 @@ python3 lite/pure_vc.py 1329 >/dev/null
 run r44-settings-cleanup lite/features/r44_translation_settings_cleanup.py
 run r45-bubble-colour lite/features/r45_bubble_colour_and_chapter_marks.py
 run r65-instant-delete lite/features/r65_instant_delete.py
-python3 lite/pure_vc.py 1360 >/dev/null
-run r76-navy-frame lite/features/r76_selection_outline.py
+run navy-frame lite/features/pure_navy_frame.py
 run translation-off-until-tap lite/pure_translation_off.py
 run icon lite/pure_icon.py
 if [ -n "$FAILED" ]; then
