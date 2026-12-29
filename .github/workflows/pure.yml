@@ -37,7 +37,7 @@ jobs:
         with:
           repository: ${{ github.repository }}
           ref: main
-          path: lite
+          path: pure
 
       - uses: actions/setup-java@v5
         with:
@@ -49,22 +49,16 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          mkdir -p signing
-          openssl enc -d -aes-256-cbc -pbkdf2 -in lite/ci/release.keystore.enc \
+          openssl enc -d -aes-256-cbc -pbkdf2 -in pure/ci/release.keystore.enc \
             -out "$RUNNER_TEMP/pure.keystore" -pass env:KEYSTORE_PASSWORD
           ls -l "$RUNNER_TEMP/pure.keystore"
 
       - name: Apply the r35 chain on v2.8.2
         run: |
-          set -x
-          pwd
-          ls -la lite | head -40
-          ls -la lite/patchblob || true
-          git -C lite remote -v || true
-          BLOB=lite/patchblob/lite2nt.yml
-          [ -f "$BLOB" ] || BLOB=lite/lite2nt.yml
+          cp -r pure/lite ./lite
+          ls lite | head -20
           mkdir -p lite/.github/workflows
-          cp "$BLOB" lite/.github/workflows/lite2nt.yml
+          cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
           bash lite/manga_build_282.sh
 
       - name: Pure identity
