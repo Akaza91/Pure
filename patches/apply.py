@@ -129,6 +129,14 @@ for d, size in densities.items():
     fg = Image.new('RGBA', (fsize, fsize), (0, 0, 0, 0))
     inner = int(fsize * 0.66)
     art = icon.resize((inner, inner), Image.LANCZOS)
+    # Drop the icon's own blue plate from the foreground layer: the adaptive background paints it,
+    # and keeping it would leave the plate's rounded corners visible inside the mask.
+    px = art.load()
+    for yy in range(art.size[1]):
+        for xx in range(art.size[0]):
+            r, g, b, a = px[xx, yy]
+            if a and abs(r - bgc[0]) < 34 and abs(g - bgc[1]) < 34 and abs(b - bgc[2]) < 34:
+                px[xx, yy] = (r, g, b, 0)
     off = (fsize - inner) // 2
     fg.paste(art, (off, off), art)
     fg.save(os.path.join(dpath, 'ic_launcher_foreground.webp'), 'WEBP', quality=95, method=6)
