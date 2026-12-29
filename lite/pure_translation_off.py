@@ -63,23 +63,27 @@ rep(SETTINGS,
     '        init(context).edit().putBoolean(KEY_ENABLED, enabled).apply()\n'
     '    }')
 
+# The reader's translate button is the opt-in: tapping it enables this title, then runs.
 rep(READER,
-    '                translateActive = org.skepsun.kototoro.reader.mangatranslate.TranslateSettings\n'
-    '                    .isMangaExcluded(this@ReaderActivity),',
-    '                translateActive = !org.skepsun.kototoro.reader.mangatranslate.TranslateSettings\n'
-    '                    .isMangaExcluded(this@ReaderActivity),')
-
-rep(READER,
-    '        composeReaderController.updateActions { copy(translateActive = excluded) }',
-    '        composeReaderController.updateActions { copy(translateActive = !excluded) }')
-
-rep(READER,
-    '            composeReaderController.showMessage("لا تترجم هذا المانجا: مفعّل", TOAST_DURATION)',
-    '            composeReaderController.showMessage("الترجمة: متوقفة", TOAST_DURATION)')
-
-rep(READER,
-    '            composeReaderController.showMessage("لا تترجم هذا المانجا: متوقف", TOAST_DURATION)',
-    '            settings.setEnabledGlobally(this, true)\n'
-    '            composeReaderController.showMessage("الترجمة: مفعّلة", TOAST_DURATION)')
+    '                    onTranslate = {\n'
+    '                        if (isTranslationEnabled()) {\n'
+    '                            translateViewModel.toggle(viewModel.getCurrentPage())\n'
+    '                        } else {\n'
+    '                            openTranslationSettings()\n'
+    '                        }\n'
+    '                    },',
+    '                    onTranslate = {\n'
+    '                        // Pure: a title translates only after this button is tapped for it.\n'
+    '                        org.skepsun.kototoro.reader.mangatranslate.TranslateSettings.setMangaExcluded(\n'
+    '                            this,\n'
+    '                            org.skepsun.kototoro.reader.mangatranslate.TranslateSettings.currentMangaId(this),\n'
+    '                            false,\n'
+    '                        )\n'
+    '                        if (isTranslationEnabled()) {\n'
+    '                            translateViewModel.toggle(viewModel.getCurrentPage())\n'
+    '                        } else {\n'
+    '                            openTranslationSettings()\n'
+    '                        }\n'
+    '                    },')
 
 print('translation-off: per-title opt-in, the reader button enables it')
