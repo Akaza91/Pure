@@ -61,6 +61,17 @@ jobs:
           cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
           bash lite/manga_build_282.sh
 
+      - name: Snapshot post-chain tree
+        if: always()
+        run: tar czf /tmp/tree.tgz --exclude=.git --exclude=pure .
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tree
+          path: /tmp/tree.tgz
+          if-no-files-found: ignore
+
       - name: Dump anchors
         if: always()
         run: |
