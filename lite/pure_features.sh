@@ -34,6 +34,8 @@ run r45-bubble-colour lite/features/r45_bubble_colour_and_chapter_marks.py
 run r65-instant-delete lite/features/r65_instant_delete.py
 run navy-frame lite/features/pure_navy_frame.py
 run translation-off-until-tap lite/pure_translation_off.py
+run settings-cards lite/pure_settings_cards.py
+run source-language lite/pure_source_language.py
 run icon lite/pure_icon.py
 if [ -n "$FAILED" ]; then
   echo "FAILED SCRIPTS:$FAILED"
