@@ -78,8 +78,8 @@ step('build.gradle: arm64 benchmark, .pure id, ar/en only, no upscaler/torrent d
 # The app module is big enough that the stock 6 GB Kotlin daemon runs out of heap on a hosted
 # runner (the first Pure build died with OutOfMemoryError in the back end).
 gp = os.path.join(SRC, 'gradle.properties')
-rep(gp, 'org.gradle.jvmargs=-Xmx6144M', 'org.gradle.jvmargs=-Xmx8192M -XX:MaxMetaspaceSize=2g')
-rep(gp, 'kotlin.daemon.jvmargs=-Xmx6144M', 'kotlin.daemon.jvmargs=-Xmx8192M -XX:MaxMetaspaceSize=2g')
+rep(gp, 'org.gradle.jvmargs=-Xmx6144M', 'org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1g')
+rep(gp, 'kotlin.daemon.jvmargs=-Xmx6144M', 'kotlin.daemon.jvmargs=-Xmx8192M -XX:MaxMetaspaceSize=1g')
 step('gradle.properties: 8 GB for the Kotlin daemon')
 
 # ------------------------------------------------------------- app identity
