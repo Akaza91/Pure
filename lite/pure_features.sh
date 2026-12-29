@@ -18,14 +18,21 @@ run() {
     FAILED="$FAILED $name"
   fi
 }
+
+# The r-chain scripts each expect the versionCode the previous r left behind. The r35 chain
+# ends at 1321; the ones we add come from later r's, so their anchors are restored here.
+python3 lite/pure_vc.py 1322 >/dev/null
 run r37-reader-never-waits lite/features/r37_translation_fix.py
+python3 lite/pure_vc.py 1324 >/dev/null
 run r39-loading-from-first-frame lite/features/r39_translation_fix.py
 run r40-archive-per-chapter lite/features/r40_translation_fix.py
 run r41-archive-one-archive lite/features/r41_translation_fix.py
 run r42-cbz-per-chapter lite/features/r42_translation_fix.py
+python3 lite/pure_vc.py 1329 >/dev/null
 run r44-settings-cleanup lite/features/r44_translation_settings_cleanup.py
 run r45-bubble-colour lite/features/r45_bubble_colour_and_chapter_marks.py
 run r65-instant-delete lite/features/r65_instant_delete.py
+python3 lite/pure_vc.py 1360 >/dev/null
 run r76-navy-frame lite/features/r76_selection_outline.py
 run translation-off-until-tap lite/pure_translation_off.py
 run icon lite/pure_icon.py
