@@ -2,43 +2,47 @@ package org.skepsun.kototoro.reader.mangatranslate
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.skepsun.kototoro.R
 import org.skepsun.kototoro.core.util.ext.resolveFile
+import org.skepsun.kototoro.settings.compose.SettingsActionPreference
+import org.skepsun.kototoro.settings.compose.SettingsChoiceOption
+import org.skepsun.kototoro.settings.compose.SettingsChoicePreference
+import org.skepsun.kototoro.settings.compose.SettingsInfoPreference
+import org.skepsun.kototoro.settings.compose.SettingsPreferenceGroup
+import org.skepsun.kototoro.settings.compose.SettingsSectionScaffold
+import org.skepsun.kototoro.settings.compose.SettingsSwitchPreference
+import org.skepsun.kototoro.settings.compose.SettingsTextInputPreference
 
-/** Settings for the page translator, one card per group of settings. */
+/**
+ * Translation settings as a menu: one row per group on the root screen, each opening its own page.
+ * Every row is the app's own settings row, so the screen reads like Appearance.
+ */
 class TranslateSettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,34 +50,25 @@ class TranslateSettingsActivity : ComponentActivity() {
         TranslateSettings.init(this)
         setContent {
             MaterialTheme {
-                Surface {
-                    TranslateSettingsScreen(this)
-                }
+                TranslateSettingsScreen(this)
             }
         }
     }
 }
 
-@Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 16.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .45f),
-        ),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Column(modifier = Modifier.padding(top = 8.dp)) { content() }
-        }
-    }
+private enum class TranslateSettingsPage(val title: String) {
+    ROOT("إعدادات الترجمة"),
+    PAGES("ترجمة الصفحات"),
+    FONT("خط الترجمة وحجمها"),
+    ENGINE("محرك الترجمة ومفتاحه"),
+    CHAPTER("ترجمة الفصل كله"),
+    STORAGE("مكان ملفات الترجمة"),
+    LOG("سجل الترجمة"),
 }
 
 @Composable
 private fun TranslateSettingsScreen(activity: ComponentActivity) {
+    var page by rememberSaveable { mutableStateOf(TranslateSettingsPage.ROOT) }
     var enabled by remember { mutableStateOf(TranslateSettings.isEnabledGlobally(activity)) }
     var auto by remember { mutableStateOf(TranslateSettings.isAuto(activity)) }
     var prefetch by remember { mutableStateOf(TranslateSettings.prefetchCount(activity)) }
@@ -82,6 +77,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
     var sizeChoice by remember { mutableStateOf(TranslateSettings.size(activity)) }
     var bold by remember { mutableStateOf(TranslateSettings.isBold(activity)) }
     var sourceLanguage by remember { mutableStateOf(TranslateSettings.sourceLanguage(activity)) }
+    var cloudOcr by remember { mutableStateOf(TranslateSettings.isCloudOcr(activity)) }
     var engine by remember { mutableStateOf(TranslateSettings.engine(activity)) }
     var provider by remember { mutableStateOf(TranslateSettings.aiProvider(activity)) }
     var aiKey by remember { mutableStateOf(TranslateSettings.aiKey(activity)) }
@@ -89,713 +85,759 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
     var endpoint by remember { mutableStateOf(TranslateSettings.aiEndpoint(activity)) }
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    var userFontRevision by remember { mutableStateOf(0) }
+    var fontImportStatus by remember { mutableStateOf("") }
+    var importingFont by remember { mutableStateOf(false) }
+    var showFontLicences by remember { mutableStateOf(false) }
     var cacheSize by remember { mutableStateOf(0L) }
     var pinnedSize by remember { mutableStateOf(0L) }
+    var storagePath by remember { mutableStateOf(TranslateSettings.storageRoot(activity).absolutePath) }
+    var storageIsDefault by remember { mutableStateOf(TranslateSettings.isDefaultStorage(activity)) }
+    var storageBusy by remember { mutableStateOf(false) }
+    var storageStatus by remember { mutableStateOf("") }
+    var storageNeedsPermission by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val cache = remember { TranslateCache(activity) }
+    val hasUserFont = remember(userFontRevision) { TranslateSettings.hasUserFont(activity) }
+    val currentManga = remember { TranslateSettings.currentMangaId(activity) }
 
-    LaunchedEffect(Unit) {
+    val refreshSizes: suspend () -> Unit = {
         cacheSize = withContext(Dispatchers.IO) { cache.sizeBytes() }
         pinnedSize = withContext(Dispatchers.IO) { cache.pinnedBytes() }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-    ) {
-        Text("إعدادات الترجمة", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "من ${sourceLanguage.arabicName} إلى العربية",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
-        )
+    LaunchedEffect(Unit) { refreshSizes() }
 
-        // 1 — page translation
-        SettingsCard("ترجمة الصفحات") {
-            SettingRow(
-                title = "ترجمة الصفحات",
-                subtitle = "Translate pages from ${sourceLanguage.englishName} to Arabic. Off by default.",
-                checked = enabled,
-            ) { value ->
-                enabled = value
-                TranslateSettings.setEnabled(activity, value)
-            }
-            val currentManga = remember { TranslateSettings.currentMangaId(activity) }
-            if (currentManga != 0L) {
-                var excluded by remember {
-                    mutableStateOf(TranslateSettings.isMangaExcluded(activity, currentManga))
+    val pickFontFile = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            importingFont = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { TranslateSettings.importUserFont(activity, uri) }
                 }
-                SettingRow(
-                    title = "لا تترجم هذا المانجا",
-                    subtitle = "Keep this title untranslated even when translation is on.",
-                    checked = excluded,
-                    enabled = enabled,
-                ) { value ->
-                    excluded = value
-                    TranslateSettings.setMangaExcluded(activity, currentManga, value)
-                }
-            }
-            SettingRow(
-                title = "ترجمة تلقائية",
-                subtitle = "Translate each page as it opens, and keep the next pages ready.",
-                checked = auto,
-                enabled = enabled,
-            ) { value ->
-                auto = value
-                TranslateSettings.setAuto(activity, value)
-            }
-            SettingRow(
-                title = "تحميل الصفحات التالية",
-                subtitle = "Translate the next two pages before you reach them.",
-                checked = prefetch > 0,
-                enabled = enabled,
-            ) { value ->
-                prefetch = if (value) 2 else 0
-                TranslateSettings.setPrefetchCount(activity, prefetch)
-            }
-            SettingRow(
-                title = "خلفية بلون البلونة",
-                subtitle = "Paint the original bubble colour behind the Arabic text.",
-                checked = overlay,
-                enabled = enabled,
-            ) { value ->
-                overlay = value
-                TranslateSettings.setOverlayBackground(activity, value)
-            }
-            Text(
-                "لغة النص الأصلي",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            Text(
-                "The language the page is written in. The translation always comes out in Arabic.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            TranslateSettings.SourceLanguage.entries.forEach { option ->
-                EngineChoice(
-                    title = option.arabicName,
-                    subtitle = option.englishName,
-                    selected = sourceLanguage == option,
-                ) {
-                    sourceLanguage = option
-                    TranslateSettings.setSourceLanguage(activity, option)
-                }
-            }
-        }
-
-        // 2 — font and size
-        SettingsCard("خط الترجمة وحجمها") {
-            Text(
-                "الخط والحجم المستخدمان في رسم الترجمة داخل البالونات.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            EngineChoice(
-                title = "خط النظام",
-                subtitle = "The phone's own font. This is what the app draws with today.",
-                selected = fontChoice == TranslateSettings.Font.SYSTEM,
-            ) {
-                fontChoice = TranslateSettings.Font.SYSTEM
-                TranslateSettings.setFont(activity, fontChoice)
-            }
-            EngineChoice(
-                title = "Almarai",
-                subtitle = "Rounded and bold, the closest to a manga lettering look.",
-                selected = fontChoice == TranslateSettings.Font.ALMARAI,
-            ) {
-                fontChoice = TranslateSettings.Font.ALMARAI
-                TranslateSettings.setFont(activity, fontChoice)
-            }
-            EngineChoice(
-                title = "Amiri",
-                subtitle = "Traditional naskh, lighter and more classic.",
-                selected = fontChoice == TranslateSettings.Font.AMIRI,
-            ) {
-                fontChoice = TranslateSettings.Font.AMIRI
-                TranslateSettings.setFont(activity, fontChoice)
-            }
-            EngineChoice(
-                title = "Scheherazade New",
-                subtitle = "A second naskh face, roomier and a little more traditional.",
-                selected = fontChoice == TranslateSettings.Font.SCHEHERAZADE,
-            ) {
-                fontChoice = TranslateSettings.Font.SCHEHERAZADE
-                TranslateSettings.setFont(activity, fontChoice)
-            }
-            EngineChoice(
-                title = "Noto Naskh",
-                subtitle = "Closest to Adobe Arabic in feel, and the steadiest at small sizes.",
-                selected = fontChoice == TranslateSettings.Font.NOTO_NASKH,
-            ) {
-                fontChoice = TranslateSettings.Font.NOTO_NASKH
-                TranslateSettings.setFont(activity, fontChoice)
-            }
-            Text(
-                "حجم الترجمة",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            EngineChoice(
-                title = "صغير",
-                subtitle = "Small",
-                selected = sizeChoice == TranslateSettings.Size.SMALL,
-            ) {
-                sizeChoice = TranslateSettings.Size.SMALL
-                TranslateSettings.setSize(activity, sizeChoice)
-            }
-            EngineChoice(
-                title = "عادي",
-                subtitle = "Normal",
-                selected = sizeChoice == TranslateSettings.Size.NORMAL,
-            ) {
-                sizeChoice = TranslateSettings.Size.NORMAL
-                TranslateSettings.setSize(activity, sizeChoice)
-            }
-            EngineChoice(
-                title = "كبير",
-                subtitle = "Large",
-                selected = sizeChoice == TranslateSettings.Size.LARGE,
-            ) {
-                sizeChoice = TranslateSettings.Size.LARGE
-                TranslateSettings.setSize(activity, sizeChoice)
-            }
-            SettingRow(
-                title = "خط عريض",
-                subtitle = "Draw the translated text bold instead of regular.",
-                checked = bold,
-            ) { value ->
-                bold = value
-                TranslateSettings.setBold(activity, value)
-            }
-            var userFontRevision by remember { mutableStateOf(0) }
-            var fontImportStatus by remember { mutableStateOf("") }
-            var importingFont by remember { mutableStateOf(false) }
-            var showFontLicences by remember { mutableStateOf(false) }
-            val hasUserFont = remember(userFontRevision) { TranslateSettings.hasUserFont(activity) }
-            val pickFontFile = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-            ) { uri ->
-                if (uri != null) {
-                    importingFont = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching { TranslateSettings.importUserFont(activity, uri) }
-                        }
-                        importingFont = false
-                        if (result.isSuccess) {
-                            fontChoice = TranslateSettings.Font.USER
-                            userFontRevision++
-                            fontImportStatus = "تم تحميل خطك."
-                        } else {
-                            fontImportStatus = "تعذّر تحميل هذا الخط. لم يتغيّر خطك السابق."
-                            TranslateStore.record("font import failed, previous font kept")
-                        }
-                    }
-                }
-            }
-            EngineChoice(
-                title = "خط من جهازك",
-                subtitle = if (hasUserFont) {
-                    "Your own font file, kept on the phone and never uploaded."
+                importingFont = false
+                if (result.isSuccess) {
+                    fontChoice = TranslateSettings.Font.USER
+                    userFontRevision++
+                    fontImportStatus = "تم تحميل خطك."
                 } else {
-                    "Pick a font file from your storage. It stays on your phone."
-                },
-                selected = fontChoice == TranslateSettings.Font.USER,
-            ) {
-                if (!importingFont) pickFontFile.launch(arrayOf("*/*"))
-            }
-            if (hasUserFont) {
-                EngineChoice(
-                    title = "إزالة خطك",
-                    subtitle = "Forget the font you picked and go back to the system font.",
-                    selected = false,
-                ) {
-                    if (!importingFont) {
-                        TranslateSettings.clearUserFont(activity)
-                        fontChoice = TranslateSettings.font(activity)
-                        userFontRevision++
-                        fontImportStatus = ""
-                    }
+                    fontImportStatus = "تعذّر تحميل هذا الخط. لم يتغيّر خطك السابق."
+                    TranslateStore.record("font import failed, previous font kept")
                 }
-            }
-            if (fontImportStatus.isNotEmpty()) {
-                Text(fontImportStatus, style = MaterialTheme.typography.bodySmall)
-            }
-            androidx.compose.material3.TextButton(onClick = { showFontLicences = true }) {
-                Text("تراخيص الخطوط المضمّنة (SIL Open Font License 1.1)")
-            }
-            if (showFontLicences) {
-                val text = remember {
-                    listOf("almarai", "amiri", "notonaskharabic", "scheherazade").joinToString("\n\n") { face ->
-                        activity.assets.open("fonts/licenses/$face.txt").bufferedReader().use { it.readText() }
-                    }
-                }
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showFontLicences = false },
-                    title = { Text("تراخيص الخطوط") },
-                    text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(onClick = { showFontLicences = false }) { Text("إغلاق") }
-                    },
-                )
-            }
-            Text(
-                "معاينة كل الخطوط",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            val assetFonts = remember {
-                mapOf(
-                    TranslateSettings.Font.ALMARAI to "fonts/almarai_bold.ttf",
-                    TranslateSettings.Font.AMIRI to "fonts/amiri_bold.ttf",
-                    TranslateSettings.Font.NOTO_NASKH to "fonts/noto_naskh_bold.ttf",
-                    TranslateSettings.Font.SCHEHERAZADE to "fonts/scheherazade_bold.ttf",
-                )
-            }
-            val previewOptions = TranslateSettings.Font.entries.filter {
-                it != TranslateSettings.Font.USER || hasUserFont
-            }
-            previewOptions.forEach { option ->
-                val family = remember(option, userFontRevision) {
-                    val path = assetFonts[option]
-                    if (option == TranslateSettings.Font.USER) {
-                        runCatching {
-                            androidx.compose.ui.text.font.FontFamily(
-                                androidx.compose.ui.text.font.Font(
-                                    TranslateSettings.userFontFile(activity),
-                                ),
-                            )
-                        }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
-                    } else if (path == null) {
-                        androidx.compose.ui.text.font.FontFamily.Default
-                    } else {
-                        runCatching {
-                            androidx.compose.ui.text.font.FontFamily(
-                                androidx.compose.ui.text.font.Font(path, activity.assets),
-                            )
-                        }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
-                    }
-                }
-                Text(
-                    "بسم الله الرحمن الرحيم - " + option.name.lowercase().replace('_', ' '),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        fontFamily = family,
-                        fontWeight = if (bold) FontWeight.Bold else null,
-                        fontSize = (18f * sizeChoice.scale).sp,
-                    ),
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
         }
+    }
 
-        // 3 — engine and key
-        SettingsCard("محرك الترجمة ومفتاحه") {
-            Text(
-                "Fast is the free keyless engine. AI uses your own key. Hybrid draws the fast translation " +
-                    "first and replaces it with the AI one when it arrives.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            EngineChoice(
-                title = "سريع (بدون مفتاح)",
-                subtitle = "Fast, free, keyless.",
-                selected = engine == TranslateEngine.FAST,
-            ) { engine = TranslateEngine.FAST; TranslateSettings.setEngine(activity, TranslateEngine.FAST) }
-            EngineChoice(
-                title = "ذكاء اصطناعي",
-                subtitle = "AI only, with your key.",
-                selected = engine == TranslateEngine.AI,
-            ) { engine = TranslateEngine.AI; TranslateSettings.setEngine(activity, TranslateEngine.AI) }
-            EngineChoice(
-                title = "هجين (الأسرع والأفضل)",
-                subtitle = "Fast first, then the AI version replaces it.",
-                selected = engine == TranslateEngine.HYBRID,
-            ) { engine = TranslateEngine.HYBRID; TranslateSettings.setEngine(activity, TranslateEngine.HYBRID) }
-            Text(
-                "مفتاح الذكاء الاصطناعي",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            Text(
-                "المفتاح بيتخزن على الموبايل بس، في إعدادات التطبيق، ومش بيتبعت لأي حد غير خدمة الترجمة اللي انت اختارتها.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            Text(
-                "The key stays on this phone, in the app's own settings. It is sent only to the translation " +
-                    "service you pick below.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-            )
-            OutlinedTextField(
-                value = aiKey,
-                onValueChange = { aiKey = it; TranslateSettings.setAiKey(activity, it) },
-                label = { Text("API key") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            EngineChoice(
-                title = "Gemini",
-                subtitle = "Google AI Studio key.",
-                selected = provider == AiProvider.GEMINI,
-            ) { provider = AiProvider.GEMINI; TranslateSettings.setAiProvider(activity, AiProvider.GEMINI) }
-            EngineChoice(
-                title = "OpenAI-compatible",
-                subtitle = "Any endpoint that speaks the OpenAI chat API.",
-                selected = provider == AiProvider.OPENAI,
-            ) { provider = AiProvider.OPENAI; TranslateSettings.setAiProvider(activity, AiProvider.OPENAI) }
-            OutlinedTextField(
-                value = model,
-                onValueChange = { model = it; TranslateSettings.setAiModel(activity, it) },
-                label = { Text("Model") },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            )
-            if (provider == AiProvider.OPENAI) {
-                OutlinedTextField(
-                    value = endpoint,
-                    onValueChange = { endpoint = it; TranslateSettings.setAiEndpoint(activity, it) },
-                    label = { Text("Endpoint") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                )
+    val pickStorageFolder = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri != null && !storageBusy) {
+            storageBusy = true
+            storageStatus = "جاري نقل ملفات الترجمة..."
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        runCatching {
+                            activity.contentResolver.takePersistableUriPermission(
+                                uri,
+                                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                            )
+                        }
+                        val dir = uri.resolveFile(activity) ?: error("not a folder on this phone")
+                        require(TranslateSettings.isUsableStorageRoot(dir)) { "folder is not writable" }
+                        val moved = cache.relocateTo(dir)
+                        TranslateSettings.setStorageRoot(activity, dir)
+                        moved
+                    }
+                }
+                storageBusy = false
+                result.onSuccess { moved ->
+                    storagePath = TranslateSettings.storageRoot(activity).absolutePath
+                    storageIsDefault = TranslateSettings.isDefaultStorage(activity)
+                    storageStatus = if (moved > 0) {
+                        "تم نقل $moved ملف للمكان الجديد. افتح الفصل تاني عشان يترسم من هناك."
+                    } else {
+                        "تم اختيار المكان."
+                    }
+                    storageNeedsPermission = false
+                    refreshSizes()
+                }.onFailure { error ->
+                    storageStatus = "المكان ده مش قابل للكتابة. اختَر مجلد تاني، أو امنح التطبيق صلاحية كل الملفات."
+                    storageNeedsPermission = true
+                    TranslateStore.record("storage change failed: ${error.message}")
+                }
             }
-            Button(
-                onClick = {
-                    testing = true
-                    testResult = "..."
-                    val config = AiConfig(
-                        provider = provider,
-                        model = model.ifBlank {
-                            if (provider == AiProvider.GEMINI) {
+        }
+    }
+
+    BackHandler(enabled = page != TranslateSettingsPage.ROOT) { page = TranslateSettingsPage.ROOT }
+
+    SettingsSectionScaffold(
+        title = page.title,
+        onNavigateUp = {
+            if (page == TranslateSettingsPage.ROOT) {
+                activity.finish()
+            } else {
+                page = TranslateSettingsPage.ROOT
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
+        ) {
+            when (page) {
+                TranslateSettingsPage.ROOT -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsActionPreference(
+                            title = "ترجمة الصفحات",
+                            summary = "التشغيل، لغة الصفحة، وقراءة النص",
+                            iconRes = R.drawable.ic_translate,
+                            onClick = { page = TranslateSettingsPage.PAGES },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "خط الترجمة وحجمها",
+                            summary = "الخط والحجم والعرض العريض",
+                            iconRes = R.drawable.ic_format_size,
+                            onClick = { page = TranslateSettingsPage.FONT },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "محرك الترجمة ومفتاحه",
+                            summary = "المحرك والمفتاح والاختبار",
+                            iconRes = R.drawable.ic_bolt,
+                            onClick = { page = TranslateSettingsPage.ENGINE },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "ترجمة الفصل كله",
+                            summary = "الفصل كامل يترجم ويتحفظ للقراءة أوفلاين",
+                            iconRes = R.drawable.ic_list,
+                            onClick = { page = TranslateSettingsPage.CHAPTER },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "مكان ملفات الترجمة",
+                            summary = "مكان حفظ الصفحات المترجمة",
+                            iconRes = R.drawable.ic_folder,
+                            onClick = { page = TranslateSettingsPage.STORAGE },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "سجل الترجمة",
+                            summary = "نسخ السجل ومسح الصفحات المترجمة",
+                            iconRes = R.drawable.ic_history,
+                            onClick = { page = TranslateSettingsPage.LOG },
+                        )
+                    }
+                }
+
+                TranslateSettingsPage.PAGES -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsSwitchPreference(
+                            title = "ترجمة الصفحات",
+                            summary = "من ${sourceLanguage.englishName} إلى العربية. متوقفة افتراضياً.",
+                            checked = enabled,
+                            iconRes = R.drawable.ic_translate,
+                            onCheckedChange = { value ->
+                                enabled = value
+                                TranslateSettings.setEnabled(activity, value)
+                            },
+                        )
+                    }
+                    if (currentManga != 0L) {
+                        item {
+                            var excluded by remember {
+                                mutableStateOf(TranslateSettings.isMangaExcluded(activity, currentManga))
+                            }
+                            SettingsSwitchPreference(
+                                title = "لا تترجم هذا المانجا",
+                                summary = "اترك هذا العنوان بدون ترجمة حتى لو الترجمة شغالة.",
+                                checked = excluded,
+                                enabled = enabled,
+                                iconRes = R.drawable.ic_translate,
+                                onCheckedChange = { value ->
+                                    excluded = value
+                                    TranslateSettings.setMangaExcluded(activity, currentManga, value)
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        SettingsSwitchPreference(
+                            title = "ترجمة تلقائية",
+                            summary = "ترجم كل صفحة وهي بتتفتح.",
+                            checked = auto,
+                            enabled = enabled,
+                            iconRes = R.drawable.ic_bolt,
+                            onCheckedChange = { value ->
+                                auto = value
+                                TranslateSettings.setAuto(activity, value)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsSwitchPreference(
+                            title = "تحميل الصفحات التالية",
+                            summary = "ترجم الصفحتين اللي بعد الحالية قبل ما توصلهم.",
+                            checked = prefetch > 0,
+                            enabled = enabled,
+                            iconRes = R.drawable.ic_history,
+                            onCheckedChange = { value ->
+                                prefetch = if (value) 2 else 0
+                                TranslateSettings.setPrefetchCount(activity, prefetch)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsSwitchPreference(
+                            title = "خلفية بلون البلونة",
+                            summary = "ارسم لون البلونة الأصلي ورا النص العربي.",
+                            checked = overlay,
+                            enabled = enabled,
+                            iconRes = R.drawable.ic_images,
+                            onCheckedChange = { value ->
+                                overlay = value
+                                TranslateSettings.setOverlayBackground(activity, value)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsChoicePreference(
+                            title = "لغة النص الأصلي",
+                            value = sourceLanguage,
+                            options = TranslateSettings.SourceLanguage.entries.map {
+                                SettingsChoiceOption(it, it.arabicName + " — " + it.englishName)
+                            },
+                            summary = "الترجمة دايماً بتطلع بالعربي.",
+                            iconRes = R.drawable.ic_language,
+                            onValueChange = { option ->
+                                sourceLanguage = option
+                                TranslateSettings.setSourceLanguage(activity, option)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsChoicePreference(
+                            title = "قراءة النص من الصفحة",
+                            value = cloudOcr,
+                            options = listOf(
+                                SettingsChoiceOption(false, "على الجهاز"),
+                                SettingsChoiceOption(true, "سحابي (جوجل لينس)"),
+                            ),
+                            summary = if (cloudOcr) {
+                                "صورة الصفحة بتتبعت لجوجل لينس."
+                            } else {
+                                "صورة الصفحة مش بتسيب الموبايل."
+                            },
+                            iconRes = R.drawable.ic_appearance,
+                            onValueChange = { value ->
+                                cloudOcr = value
+                                TranslateSettings.setCloudOcr(activity, value)
+                            },
+                        )
+                    }
+                }
+
+                TranslateSettingsPage.FONT -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsChoicePreference(
+                            title = "الخط",
+                            value = fontChoice,
+                            options = TranslateSettings.Font.entries
+                                .filter { it != TranslateSettings.Font.USER }
+                                .map { SettingsChoiceOption(it, fontLabel(it)) },
+                            summary = "الخط اللي بيترسم بيه النص العربي.",
+                            iconRes = R.drawable.ic_format_size,
+                            onValueChange = { option ->
+                                fontChoice = option
+                                TranslateSettings.setFont(activity, option)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsChoicePreference(
+                            title = "حجم الترجمة",
+                            value = sizeChoice,
+                            options = listOf(
+                                SettingsChoiceOption(TranslateSettings.Size.SMALL, "صغير"),
+                                SettingsChoiceOption(TranslateSettings.Size.NORMAL, "عادي"),
+                                SettingsChoiceOption(TranslateSettings.Size.LARGE, "كبير"),
+                            ),
+                            summary = "حجم النص جوه البالون.",
+                            iconRes = R.drawable.ic_format_size,
+                            onValueChange = { option ->
+                                sizeChoice = option
+                                TranslateSettings.setSize(activity, option)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsSwitchPreference(
+                            title = "خط عريض",
+                            summary = "ارسم النص المترجم عريض بدل العادي.",
+                            checked = bold,
+                            iconRes = R.drawable.ic_format_size,
+                            onCheckedChange = { value ->
+                                bold = value
+                                TranslateSettings.setBold(activity, value)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = if (hasUserFont) "خطك المحمّل" else "خط من جهازك",
+                            summary = when {
+                                fontImportStatus.isNotEmpty() -> fontImportStatus
+                                hasUserFont && fontChoice == TranslateSettings.Font.USER ->
+                                    "مستخدَم دلوقتي. اضغط لاختيار خط تاني."
+                                hasUserFont -> "خط محفوظ على الموبايل. اضغط لاستخدامه."
+                                else -> "اختَر ملف خط من التخزين. بيفضل على الموبايل."
+                            },
+                            iconRes = R.drawable.ic_folder_file,
+                            enabled = !importingFont,
+                            onClick = { if (!importingFont) pickFontFile.launch(arrayOf("*/*")) },
+                        )
+                    }
+                    if (hasUserFont) {
+                        item {
+                            SettingsActionPreference(
+                                title = "إزالة خطك",
+                                summary = "امسح الخط اللي اخترته وارجع لخط النظام.",
+                                iconRes = R.drawable.ic_delete,
+                                enabled = !importingFont,
+                                showChevron = false,
+                                onClick = {
+                                    if (!importingFont) {
+                                        TranslateSettings.clearUserFont(activity)
+                                        fontChoice = TranslateSettings.font(activity)
+                                        userFontRevision++
+                                        fontImportStatus = ""
+                                    }
+                                },
+                            )
+                        }
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "تراخيص الخطوط المضمّنة",
+                            summary = "SIL Open Font License 1.1",
+                            iconRes = R.drawable.ic_list,
+                            onClick = { showFontLicences = true },
+                        )
+                    }
+                    item {
+                        FontPreview(
+                            fontChoice = fontChoice,
+                            scale = sizeChoice.scale,
+                            bold = bold,
+                            hasUserFont = hasUserFont,
+                            revision = userFontRevision,
+                            userFontFile = { TranslateSettings.userFontFile(activity) },
+                            assets = activity.assets,
+                        )
+                    }
+                }
+
+                TranslateSettingsPage.ENGINE -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsChoicePreference(
+                            title = "المحرك",
+                            value = engine,
+                            options = listOf(
+                                SettingsChoiceOption(TranslateEngine.FAST, "سريع (بدون مفتاح)"),
+                                SettingsChoiceOption(TranslateEngine.AI, "ذكاء اصطناعي"),
+                                SettingsChoiceOption(TranslateEngine.HYBRID, "هجين (الأسرع والأفضل)"),
+                            ),
+                            summary = "السريع مجاني وبدون مفتاح. الهجين بيرسم السريع الأول وبعدين يستبدله.",
+                            iconRes = R.drawable.ic_bolt,
+                            onValueChange = { option ->
+                                engine = option
+                                TranslateSettings.setEngine(activity, option)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsTextInputPreference(
+                            title = "مفتاح الذكاء الاصطناعي",
+                            value = aiKey,
+                            summary = "المفتاح بيتخزن على الموبايل بس، ومش بيتبعت لحد غير خدمة الترجمة اللي تختارها.",
+                            placeholder = "API key",
+                            isPassword = true,
+                            iconRes = R.drawable.ic_key,
+                            onValueChange = { value ->
+                                aiKey = value
+                                TranslateSettings.setAiKey(activity, value)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsChoicePreference(
+                            title = "مزوّد الخدمة",
+                            value = provider,
+                            options = listOf(
+                                SettingsChoiceOption(AiProvider.GEMINI, "Gemini"),
+                                SettingsChoiceOption(AiProvider.OPENAI, "OpenAI-compatible"),
+                            ),
+                            summary = "Gemini بمفتاح Google AI Studio، أو أي خدمة بتتكلم OpenAI.",
+                            iconRes = R.drawable.ic_settings,
+                            onValueChange = { option ->
+                                provider = option
+                                TranslateSettings.setAiProvider(activity, option)
+                            },
+                        )
+                    }
+                    item {
+                        SettingsTextInputPreference(
+                            title = "الموديل",
+                            value = model,
+                            placeholder = if (provider == AiProvider.GEMINI) {
                                 TranslateSettings.DEFAULT_GEMINI_MODEL
                             } else {
                                 TranslateSettings.DEFAULT_OPENAI_MODEL
-                            }
-                        },
-                        endpoint = endpoint.ifBlank { TranslateSettings.DEFAULT_OPENAI_ENDPOINT },
-                        apiKey = aiKey,
-                    )
-                    scope.launch {
-                        testResult = try {
-                            val sample = AiTranslator().translateOne(
-                                config,
-                                "Whether it works or not, you should keep going at him!",
+                            },
+                            iconRes = R.drawable.ic_settings,
+                            onValueChange = { value ->
+                                model = value
+                                TranslateSettings.setAiModel(activity, value)
+                            },
+                        )
+                    }
+                    if (provider == AiProvider.OPENAI) {
+                        item {
+                            SettingsTextInputPreference(
+                                title = "Endpoint",
+                                value = endpoint,
+                                placeholder = TranslateSettings.DEFAULT_OPENAI_ENDPOINT,
+                                iconRes = R.drawable.ic_settings,
+                                onValueChange = { value ->
+                                    endpoint = value
+                                    TranslateSettings.setAiEndpoint(activity, value)
+                                },
                             )
-                            sample.ifBlank { "empty answer" }
-                        } catch (e: Throwable) {
-                            "failed: ${e.message}"
-                        } finally {
-                            testing = false
                         }
                     }
-                },
-                enabled = !testing,
-                modifier = Modifier.padding(top = 12.dp),
-            ) {
-                Text(if (testing) "جاري الاختبار..." else "اختبار الترجمة")
-            }
-            if (testResult.isNotEmpty()) {
-                Text(
-                    testResult,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        }
-
-        // 4 — whole chapter
-        val chapter = remember { org.skepsun.kototoro.reader.mangatranslate.ReaderPageListHolder.pages }
-        val chapterState by TranslateRunner.chapterState.collectAsState()
-        SettingsCard("ترجمة الفصل كله") {
-            Text(
-                "الفصل اللي انت فيه بيترجم كله ويتحفظ على الموبايل، فتقدر تقراه مترجم وانت أوفلاين. " +
-                    "الشغل بياخد وقت ويشتغل في الخلفية وانت بتقرا.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "The whole chapter is translated and kept on the phone, so it reads translated offline. " +
-                    "It runs in the background while you read.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-            )
-            if (chapter.isEmpty()) {
-                Text(
-                    "افتح فصل الأول، وبعدها ارجع هنا.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                if (engine != TranslateEngine.FAST) {
-                    Text(
-                        "الفصل كله بيترجم بالمحرك السريع، لأن حد الذكاء الاصطناعي اليومي مش بيكفي فصل كامل.",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = {
-                            TranslateRunner.translateChapter(activity, chapter)
-                        },
-                        enabled = chapterState?.running != true,
-                    ) {
-                        Text("ترجمة الفصل كله")
+                    item {
+                        SettingsActionPreference(
+                            title = if (testing) "جاري الاختبار..." else "اختبار الترجمة",
+                            summary = testResult.ifEmpty { "بيبعت جملة واحدة للمحرك ويتأكد إن المفتاح شغال." },
+                            iconRes = R.drawable.ic_check,
+                            enabled = !testing,
+                            showChevron = false,
+                            onClick = {
+                                testing = true
+                                testResult = "..."
+                                val config = AiConfig(
+                                    provider = provider,
+                                    model = model.ifBlank {
+                                        if (provider == AiProvider.GEMINI) {
+                                            TranslateSettings.DEFAULT_GEMINI_MODEL
+                                        } else {
+                                            TranslateSettings.DEFAULT_OPENAI_MODEL
+                                        }
+                                    },
+                                    endpoint = endpoint.ifBlank { TranslateSettings.DEFAULT_OPENAI_ENDPOINT },
+                                    apiKey = aiKey,
+                                )
+                                scope.launch {
+                                    testResult = try {
+                                        val sample = AiTranslator().translateOne(
+                                            config,
+                                            "Whether it works or not, you should keep going at him!",
+                                        )
+                                        sample.ifBlank { "empty answer" }
+                                    } catch (e: Throwable) {
+                                        "failed: ${e.message}"
+                                    } finally {
+                                        testing = false
+                                    }
+                                }
+                            },
+                        )
                     }
-                    if (chapterState?.running == true) {
-                        Button(
-                            onClick = { TranslateRunner.cancelChapter() },
-                            modifier = Modifier.padding(start = 12.dp),
-                        ) {
-                            Text("إلغاء")
+                }
+
+                TranslateSettingsPage.CHAPTER -> {
+                    val chapter = remember { org.skepsun.kototoro.reader.mangatranslate.ReaderPageListHolder.pages }
+                    val chapterState by TranslateRunner.chapterState.collectAsState()
+                    SettingsPreferenceGroup(title = "") {
+                        item {
+                            SettingsInfoPreference(
+                                title = "الفصل الحالي",
+                                summary = when {
+                                    chapter.isEmpty() -> "افتح فصل الأول، وبعدها ارجع هنا."
+                                    chapterState?.running == true ->
+                                        "اتترجم %d من %d صفحة%s".format(
+                                            chapterState?.done ?: 0,
+                                            chapterState?.total ?: chapter.size,
+                                            if ((chapterState?.failed ?: 0) > 0) {
+                                                " (فشل ${chapterState?.failed})"
+                                            } else {
+                                                ""
+                                            },
+                                        )
+                                    else -> "%d صفحة جاهزة للترجمة. الشغل بيشتغل في الخلفية وانت بتقرا."
+                                        .format(chapter.size)
+                                },
+                                iconRes = R.drawable.ic_list,
+                            )
                         }
-                    }
-                }
-                chapterState?.let { state ->
-                    Text(
-                        "اتترجم %d من %d صفحة%s".format(
-                            state.done,
-                            state.total,
-                            if (state.failed > 0) " (فشل ${state.failed})" else "",
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-        }
-
-        // 5 — where the translated files live
-        SettingsCard("مكان ملفات الترجمة") {
-            Text(
-                "الصفحات المترجمة بتتحفظ هنا، زي مكان تنزيل الفصول: تقدر تختار مجلد من الموبايل.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            Text(
-                "Where translated pages are kept. Pick a folder on the phone, the same way the chapter " +
-                    "download folder is picked.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-            )
-            var storagePath by remember { mutableStateOf(TranslateSettings.storageRoot(activity).absolutePath) }
-            var storageIsDefault by remember { mutableStateOf(TranslateSettings.isDefaultStorage(activity)) }
-            var storageBusy by remember { mutableStateOf(false) }
-            var storageStatus by remember { mutableStateOf("") }
-            var storageNeedsPermission by remember { mutableStateOf(false) }
-            Text(
-                if (storageIsDefault) "ذاكرة التطبيق" else storagePath,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            val refreshSizes: suspend () -> Unit = {
-                cacheSize = withContext(Dispatchers.IO) { cache.sizeBytes() }
-                pinnedSize = withContext(Dispatchers.IO) { cache.pinnedBytes() }
-            }
-            val pickStorageFolder = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
-            ) { uri ->
-                if (uri != null && !storageBusy) {
-                    storageBusy = true
-                    storageStatus = "جاري نقل ملفات الترجمة..."
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching {
-                                runCatching {
-                                    activity.contentResolver.takePersistableUriPermission(
-                                        uri,
-                                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                        if (chapter.isNotEmpty()) {
+                            item {
+                                SettingsActionPreference(
+                                    title = "ترجمة الفصل كله",
+                                    summary = if (engine == TranslateEngine.FAST) {
+                                        "بيتحفظ على الموبايل، فتقراه مترجم وانت أوفلاين."
+                                    } else {
+                                        "الفصل كله بيترجم بالمحرك السريع، لأن حد الذكاء الاصطناعي اليومي مش بيكفي فصل كامل."
+                                    },
+                                    iconRes = R.drawable.ic_translate,
+                                    enabled = chapterState?.running != true,
+                                    showChevron = false,
+                                    onClick = { TranslateRunner.translateChapter(activity, chapter) },
+                                )
+                            }
+                            if (chapterState?.running == true) {
+                                item {
+                                    SettingsActionPreference(
+                                        title = "إلغاء",
+                                        summary = "وقف ترجمة الفصل الجاري.",
+                                        iconRes = R.drawable.ic_delete,
+                                        showChevron = false,
+                                        onClick = { TranslateRunner.cancelChapter() },
                                     )
                                 }
-                                val dir = uri.resolveFile(activity) ?: error("not a folder on this phone")
-                                require(TranslateSettings.isUsableStorageRoot(dir)) { "folder is not writable" }
-                                val moved = cache.relocateTo(dir)
-                                TranslateSettings.setStorageRoot(activity, dir)
-                                moved
                             }
-                        }
-                        storageBusy = false
-                        result.onSuccess { moved ->
-                            storagePath = TranslateSettings.storageRoot(activity).absolutePath
-                            storageIsDefault = TranslateSettings.isDefaultStorage(activity)
-                            storageStatus = if (moved > 0) {
-                                "تم نقل $moved ملف للمكان الجديد. افتح الفصل تاني عشان يترسم من هناك."
-                            } else {
-                                "تم اختيار المكان."
-                            }
-                            storageNeedsPermission = false
-                            refreshSizes()
-                        }.onFailure { error ->
-                            storageStatus = "المكان ده مش قابل للكتابة. اختَر مجلد تاني، أو امنح التطبيق صلاحية كل الملفات."
-                            storageNeedsPermission = true
-                            TranslateStore.record("storage change failed: ${error.message}")
                         }
                     }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { if (!storageBusy) pickStorageFolder.launch(null) },
-                    enabled = !storageBusy,
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    Text("تغيير المكان")
-                }
-                if (!storageIsDefault) {
-                    Button(
-                        onClick = {
-                            if (!storageBusy) {
-                                storageBusy = true
-                                storageStatus = "جاري نقل ملفات الترجمة..."
-                                scope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val target = TranslateSettings.defaultStorageRoot(activity)
-                                            val moved = cache.relocateTo(target)
-                                            TranslateSettings.setStorageRoot(activity, null)
-                                            moved
+
+                TranslateSettingsPage.STORAGE -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsInfoPreference(
+                            title = "المكان الحالي",
+                            summary = if (storageIsDefault) "ذاكرة التطبيق" else storagePath,
+                            iconRes = R.drawable.ic_folder,
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "تغيير المكان",
+                            summary = storageStatus.ifEmpty { "اختَر مجلد من الموبايل، زي مكان تنزيل الفصول." },
+                            iconRes = R.drawable.ic_folder_file,
+                            enabled = !storageBusy,
+                            showChevron = false,
+                            onClick = { if (!storageBusy) pickStorageFolder.launch(null) },
+                        )
+                    }
+                    if (!storageIsDefault) {
+                        item {
+                            SettingsActionPreference(
+                                title = "رجوع لذاكرة التطبيق",
+                                summary = "انقل ملفات الترجمة لمكان التطبيق الأساسي.",
+                                iconRes = R.drawable.ic_storage,
+                                enabled = !storageBusy,
+                                showChevron = false,
+                                onClick = {
+                                    if (!storageBusy) {
+                                        storageBusy = true
+                                        storageStatus = "جاري نقل ملفات الترجمة..."
+                                        scope.launch {
+                                            val result = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    val target = TranslateSettings.defaultStorageRoot(activity)
+                                                    val moved = cache.relocateTo(target)
+                                                    TranslateSettings.setStorageRoot(activity, null)
+                                                    moved
+                                                }
+                                            }
+                                            storageBusy = false
+                                            result.onSuccess { moved ->
+                                                storagePath = TranslateSettings.storageRoot(activity).absolutePath
+                                                storageIsDefault = true
+                                                storageStatus = if (moved > 0) {
+                                                    "تم نقل $moved ملف لذاكرة التطبيق. افتح الفصل تاني عشان يترسم من هناك."
+                                                } else {
+                                                    ""
+                                                }
+                                                refreshSizes()
+                                            }.onFailure {
+                                                storageStatus = "تعذّر النقل. الملفات لسه في مكانها."
+                                            }
                                         }
                                     }
-                                    storageBusy = false
-                                    result.onSuccess { moved ->
-                                        storagePath = TranslateSettings.storageRoot(activity).absolutePath
-                                        storageIsDefault = true
-                                        storageStatus = if (moved > 0) {
-                                            "تم نقل $moved ملف لذاكرة التطبيق. افتح الفصل تاني عشان يترسم من هناك."
-                                        } else {
-                                            ""
-                                        }
-                                        refreshSizes()
-                                    }.onFailure {
-                                        storageStatus = "تعذّر النقل. الملفات لسه في مكانها."
+                                },
+                            )
+                        }
+                    }
+                    if (storageNeedsPermission) {
+                        item {
+                            SettingsActionPreference(
+                                title = "صلاحية كل الملفات",
+                                summary = "امنح التطبيق صلاحية الوصول لكل الملفات عشان يقدر يكتب في المجلد.",
+                                iconRes = R.drawable.ic_settings,
+                                showChevron = false,
+                                onClick = {
+                                    runCatching {
+                                        activity.startActivity(
+                                            android.content.Intent(
+                                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                android.net.Uri.parse("package:" + activity.packageName),
+                                            ),
+                                        )
                                     }
-                                }
-                            }
-                        },
-                        enabled = !storageBusy,
-                        modifier = Modifier.padding(top = 8.dp, start = 12.dp),
-                    ) {
-                        Text("رجوع لذاكرة التطبيق")
+                                },
+                            )
+                        }
                     }
                 }
-            }
-            if (storageStatus.isNotEmpty()) {
-                Text(
-                    storageStatus,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            if (storageNeedsPermission) {
-                androidx.compose.material3.TextButton(onClick = {
-                    runCatching {
-                        activity.startActivity(
-                            android.content.Intent(
-                                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                android.net.Uri.parse("package:" + activity.packageName),
+
+                TranslateSettingsPage.LOG -> SettingsPreferenceGroup(title = "") {
+                    item {
+                        SettingsInfoPreference(
+                            title = "الصفحات المترجمة",
+                            summary = "%.1f ميجا (منها %.1f ميجا مثبتة)".format(
+                                cacheSize / (1024f * 1024f),
+                                pinnedSize / (1024f * 1024f),
                             ),
+                            iconRes = R.drawable.ic_storage,
                         )
                     }
-                }) {
-                    Text("صلاحية كل الملفات")
+                    item {
+                        SettingsActionPreference(
+                            title = "نسخ سجل الترجمة",
+                            summary = "بيحط سجل الصفحات والتوقيتات على الحافظة.",
+                            iconRes = R.drawable.ic_copy,
+                            showChevron = false,
+                            onClick = {
+                                runCatching {
+                                    val clipboard = activity.getSystemService(
+                                        android.content.Context.CLIPBOARD_SERVICE,
+                                    ) as? android.content.ClipboardManager
+                                    clipboard?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "translate trail",
+                                            TranslateStore.trailText(),
+                                        ),
+                                    )
+                                    android.widget.Toast.makeText(
+                                        activity,
+                                        "تم نسخ سجل الترجمة",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            },
+                        )
+                    }
+                    item {
+                        SettingsActionPreference(
+                            title = "مسح الصفحات المترجمة",
+                            summary = "بيمسح الكاش. الفصول المترجمة في مجلدك مش بتتمسح.",
+                            iconRes = R.drawable.ic_delete,
+                            showChevron = false,
+                            onClick = {
+                                cache.clear()
+                                cacheSize = 0L
+                                pinnedSize = 0L
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
 
-        // 6 — the log
-        SettingsCard("سجل الترجمة") {
-            Text(
-                "الصفحات المترجمة: %.1f ميجا (منها %.1f ميجا مثبتة)".format(
-                    cacheSize / (1024f * 1024f),
-                    pinnedSize / (1024f * 1024f),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            // One tap puts the trail and the per-page timings on the clipboard, so a slow chapter can
-            // be read back instead of guessed at.
-            Button(
-                onClick = {
-                    runCatching {
-                        val clipboard = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                            as? android.content.ClipboardManager
-                        clipboard?.setPrimaryClip(
-                            android.content.ClipData.newPlainText("translate trail", TranslateStore.trailText()),
-                        )
-                        android.widget.Toast.makeText(
-                            activity,
-                            "تم نسخ سجل الترجمة",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
-                    }
-                },
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Text("نسخ سجل الترجمة")
-            }
-            Button(
-                onClick = {
-                    cache.clear()
-                    cacheSize = 0L
-                    pinnedSize = 0L
-                },
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                Text("مسح الصفحات المترجمة")
+    if (showFontLicences) {
+        val text = remember {
+            listOf("almarai", "amiri", "notonaskharabic", "scheherazade").joinToString("\n\n") { face ->
+                activity.assets.open("fonts/licenses/$face.txt").bufferedReader().use { it.readText() }
             }
         }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showFontLicences = false },
+            title = { Text("تراخيص الخطوط") },
+            text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { showFontLicences = false }) { Text("إغلاق") }
+            },
+        )
     }
 }
 
-@Composable
-private fun EngineChoice(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onSelect: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = onSelect)
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
-        }
-    }
+private fun fontLabel(font: TranslateSettings.Font): String = when (font) {
+    TranslateSettings.Font.SYSTEM -> "خط النظام"
+    TranslateSettings.Font.ALMARAI -> "Almarai"
+    TranslateSettings.Font.AMIRI -> "Amiri"
+    TranslateSettings.Font.SCHEHERAZADE -> "Scheherazade New"
+    TranslateSettings.Font.NOTO_NASKH -> "Noto Naskh"
+    TranslateSettings.Font.USER -> "خطك"
 }
 
 @Composable
-private fun SettingRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    onChange: (Boolean) -> Unit,
+private fun FontPreview(
+    fontChoice: TranslateSettings.Font,
+    scale: Float,
+    bold: Boolean,
+    hasUserFont: Boolean,
+    revision: Int,
+    userFontFile: () -> java.io.File,
+    assets: android.content.res.AssetManager,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+    val assetFonts = remember {
+        mapOf(
+            TranslateSettings.Font.ALMARAI to "fonts/almarai_bold.ttf",
+            TranslateSettings.Font.AMIRI to "fonts/amiri_bold.ttf",
+            TranslateSettings.Font.NOTO_NASKH to "fonts/noto_naskh_bold.ttf",
+            TranslateSettings.Font.SCHEHERAZADE to "fonts/scheherazade_bold.ttf",
+        )
+    }
+    val family = remember(fontChoice, revision) {
+        val path = assetFonts[fontChoice]
+        when {
+            fontChoice == TranslateSettings.Font.USER -> runCatching {
+                androidx.compose.ui.text.font.FontFamily(
+                    androidx.compose.ui.text.font.Font(userFontFile()),
+                )
+            }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
+            path == null -> androidx.compose.ui.text.font.FontFamily.Default
+            else -> runCatching {
+                androidx.compose.ui.text.font.FontFamily(
+                    androidx.compose.ui.text.font.Font(path, assets),
+                )
+            }.getOrDefault(androidx.compose.ui.text.font.FontFamily.Default)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(
+            "معاينة",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            "بسم الله الرحمن الرحيم",
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = family,
+                fontWeight = if (bold) FontWeight.Bold else null,
+                fontSize = (20f * scale).sp,
+            ),
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        if (!hasUserFont && fontChoice == TranslateSettings.Font.USER) {
             Text(
-                subtitle,
+                "مفيش خط محمّل، فبيترسم بخط النظام.",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
 }
