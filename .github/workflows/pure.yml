@@ -61,11 +61,22 @@ jobs:
           cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
           bash lite/manga_build_282.sh
 
-      - name: Pure identity
-        run: python3 lite/pure_identity.py
+      - name: Dump anchors
+        if: always()
+        run: |
+          echo '--- versionCode'; grep -n 'versionCode = ' app/build.gradle | head -3
+          echo '--- DetailsViewModel stateIn'; grep -n 'stateIn(' app/src/main/kotlin/org/skepsun/kototoro/details/ui/DetailsViewModel.kt | head -12
+          echo '--- ChapterItemCard translateEndsTheRow'; grep -n -B4 -A6 'translateEndsTheRow' app/src/main/kotlin/org/skepsun/kototoro/details/ui/pager/chapters/compose/ChapterItemCard.kt | head -40
+          echo '--- ContentDetails funs'; grep -n 'fun ' app/src/main/kotlin/org/skepsun/kototoro/details/data/ContentDetails.kt | head -40
+          echo '--- core-ui ChapterItemCard cardColors'; grep -n -A10 'CardDefaults.cardColors' core-ui/src/commonMain/kotlin/org/skepsun/kototoro/core/ui/chapters/ChapterItemCard.kt | head -40
+          echo '--- ReaderActivity translateActive'; grep -n -B3 -A3 'translateActive' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderActivity.kt | head -40
 
       - name: Pure changes
         run: bash lite/pure_features.sh
+
+      - name: Pure identity
+        if: always()
+        run: python3 lite/pure_identity.py
 
       - name: Build APK
         env:
