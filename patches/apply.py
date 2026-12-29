@@ -153,6 +153,58 @@ for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
        '</adaptive-icon>\n')
 step('launcher icons from assets/pure-icon-1024.png (background %s)' % bg_hex)
 
+# ------------------------------------------- translation bubble keeps its colour
+PROC = os.path.join(SRC, 'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/ReaderPageTranslationProcessor.kt')
+shutil.copyfile(os.path.join(FILES, 'KotoBubbleFill.kt'),
+                os.path.join(SRC, 'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/KotoBubbleFill.kt'))
+rep(PROC,
+    '    private var lastResolvedOcrPipelineStrategy: String = OCR_STRATEGY_PAGE_DET_REC',
+    '''    private var lastResolvedOcrPipelineStrategy: String = OCR_STRATEGY_PAGE_DET_REC
+    /** Colour sampled from the page under the bubble being drawn (Pure). */
+    private var currentFill: Int = Color.WHITE
+    /** Fill sampled for each bubble, keyed by input index, so the text pass picks matching ink. */
+    private val bubbleFill = HashMap<Int, Int>()''')
+rep(PROC,
+    '        color = style.ink.color(readerTranslationRenderStyle() == ReaderTranslationRenderStyle.COMPACT_OVERLAY)',
+    '''        color = if (readerTranslationRenderStyle() == ReaderTranslationRenderStyle.COMPACT_OVERLAY) {
+            style.ink.color(true)
+        } else {
+            KotoBubbleFill.textColorFor(currentFill)
+        }''')
+rep(PROC, '                drawBubbleBackground(canvas, bubble)',
+          '                drawBubbleBackground(canvas, bubble, target)')
+rep(PROC,
+    '''    private fun drawBubbleBackground(canvas: Canvas, bubble: PreparedBubble) {
+        val roundRadius = dp(6f).toFloat()
+        val paint = when (readerTranslationRenderStyle()) {
+            ReaderTranslationRenderStyle.REPLACE -> bubblePaint
+            ReaderTranslationRenderStyle.COMPACT_OVERLAY -> compactOverlayPaint
+        }''',
+    '''    private fun drawBubbleBackground(canvas: Canvas, bubble: PreparedBubble, source: Bitmap) {
+        val roundRadius = dp(6f).toFloat()
+        val paint = when (readerTranslationRenderStyle()) {
+            ReaderTranslationRenderStyle.REPLACE -> bubblePaint
+            ReaderTranslationRenderStyle.COMPACT_OVERLAY -> compactOverlayPaint
+        }
+        if (readerTranslationRenderStyle() == ReaderTranslationRenderStyle.REPLACE) {
+            // Pure: the bubble keeps the colour of the art it covers.
+            val sampled = KotoBubbleFill.sample(source, bubble.rect)
+            bubbleFill[bubble.inputIndex] = sampled
+            paint.color = sampled
+            paint.alpha = 242
+        }''')
+rep(PROC,
+    '''    private fun drawBubbleText(canvas: Canvas, bubble: PreparedBubble): Boolean {
+        if (bubble.segments.isNotEmpty()) {''',
+    '''    private fun drawBubbleText(canvas: Canvas, bubble: PreparedBubble): Boolean {
+        if (readerTranslationRenderStyle() == ReaderTranslationRenderStyle.REPLACE) {
+            // Ink has to match the fill this bubble got in the background pass.
+            currentFill = bubbleFill[bubble.inputIndex] ?: Color.WHITE
+            bubble.layout?.paint?.color = KotoBubbleFill.textColorFor(currentFill)
+        }
+        if (bubble.segments.isNotEmpty()) {''')
+step('translation bubbles keep the page colour, with contrasting ink')
+
 # ---------------------------------------------------------------- manga only
 # The app already knows how to present itself as manga-only (the upstream pure edition's
 # UiEditionPolicy.mangaOnly drives the source picker, favourites filter, TVBox and schedule).
