@@ -56,8 +56,15 @@ jobs:
 
       - name: Apply the r35 chain on v2.8.2
         run: |
+          set -x
+          pwd
+          ls -la lite | head -40
+          ls -la lite/patchblob || true
+          git -C lite remote -v || true
+          BLOB=lite/patchblob/lite2nt.yml
+          [ -f "$BLOB" ] || BLOB=lite/lite2nt.yml
           mkdir -p lite/.github/workflows
-          cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
+          cp "$BLOB" lite/.github/workflows/lite2nt.yml
           bash lite/manga_build_282.sh
 
       - name: Pure identity
