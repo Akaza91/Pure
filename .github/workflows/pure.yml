@@ -15,6 +15,10 @@ on:
         description: 'Release notes: what changed in this build'
         required: false
         default: ''
+      task:
+        description: 'Gradle assemble task'
+        required: false
+        default: ':app:assembleStandardBenchmark'
 
 permissions:
   contents: write
@@ -62,7 +66,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleStandardBenchmark --no-daemon --stacktrace --max-workers=4 \
+          ./gradlew ${{ inputs.task }} --no-daemon --stacktrace --max-workers=4 \
             -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.keystore" \
             -PRELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
             -PRELEASE_KEY_ALIAS=pure \
