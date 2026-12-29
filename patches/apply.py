@@ -145,4 +145,49 @@ for name in ('ic_launcher.xml', 'ic_launcher_round.xml'):
        '</adaptive-icon>\n')
 step('launcher icons from assets/pure-icon-1024.png (background %s)' % bg_hex)
 
+# ------------------------------------------------- selected chapter: navy frame
+# Ahmed, 2026-12-21: a selected chapter is outlined in a dark navy frame, not tinted.
+CARD = os.path.join(SRC, 'core-ui/src/commonMain/kotlin/org/skepsun/kototoro/core/ui/chapters/ChapterItemCard.kt')
+rep(CARD, 'import androidx.compose.foundation.background\n',
+    'import androidx.compose.foundation.background\nimport androidx.compose.foundation.border\n')
+rep(CARD, 'import androidx.compose.ui.draw.clip\n',
+    'import androidx.compose.ui.draw.clip\n'
+    + ('' if 'import androidx.compose.ui.graphics.Color\n' in rd(CARD) else 'import androidx.compose.ui.graphics.Color\n')
+    + 'import androidx.compose.ui.graphics.luminance\n')
+rep(CARD,
+    '/** Resolved presentation only; chapter identity, resources and persistence stay in each host. */',
+    '''/**
+ * The frame around a selected chapter: near-black navy on a light surface, a lighter navy on a
+ * dark one, because a near-black line disappears into the dark surface.
+ */
+@Composable
+private fun selectionOutline(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFF8FA9CE) else Color(0xFF0D1B2A)
+
+/** Resolved presentation only; chapter identity, resources and persistence stay in each host. */''')
+rep(CARD,
+    '''                isSelected -> Modifier.background(
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = .5f), RoundedCornerShape(8.dp))''',
+    '''                // Pure: a deliberate dark navy frame around the row instead of a pale fill.
+                isSelected -> Modifier.border(
+                    BorderStroke(2.dp, selectionOutline()), RoundedCornerShape(8.dp))''')
+rep(CARD,
+    '''            containerColor = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = contentAlpha)''',
+    '''            containerColor = when {''')
+rep(CARD,
+    '''            isSelected -> BorderStroke(4.dp, MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha))''',
+    '''            // Pure: selection is a deliberate dark frame, not a fill, so the artwork stays readable.
+            isSelected -> BorderStroke(3.dp, selectionOutline())''')
+rep(CARD,
+    '''                if (isSelected) {
+                    Box(
+                        Modifier.matchParentSize().background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = .3f * contentAlpha),
+                        ),
+                    )
+                }
+''', '')
+step('selected chapter wears a navy frame (list 2dp, grid 3dp)')
+
 print('[pure] done')
