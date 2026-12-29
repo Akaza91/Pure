@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +30,7 @@ import kotlinx.coroutines.withContext
 import org.skepsun.kototoro.R
 import org.skepsun.kototoro.core.util.ext.resolveFile
 import org.skepsun.kototoro.settings.compose.SettingsActionPreference
+import org.skepsun.kototoro.settings.compose.SettingsContentHorizontalPadding
 import org.skepsun.kototoro.settings.compose.SettingsChoiceOption
 import org.skepsun.kototoro.settings.compose.SettingsChoicePreference
 import org.skepsun.kototoro.settings.compose.SettingsInfoPreference
@@ -38,6 +38,7 @@ import org.skepsun.kototoro.settings.compose.SettingsPreferenceGroup
 import org.skepsun.kototoro.settings.compose.SettingsSectionScaffold
 import org.skepsun.kototoro.settings.compose.SettingsSwitchPreference
 import org.skepsun.kototoro.settings.compose.SettingsTextInputPreference
+import org.skepsun.kototoro.settings.compose.settingsContentTopInset
 
 /**
  * Translation settings as a menu: one row per group on the root screen, each opening its own page.
@@ -187,9 +188,17 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                // The scaffold draws the bar over the content and hands its height down through
+                // this inset; padding it before the scroll keeps the first row below the bar and
+                // keeps it reachable, and lets the list scroll from the very top.
+                .padding(
+                    start = SettingsContentHorizontalPadding,
+                    end = SettingsContentHorizontalPadding,
+                    top = settingsContentTopInset(8.dp),
+                )
                 .verticalScroll(rememberScrollState())
-                .padding(start = 8.dp, end = 8.dp, bottom = 24.dp),
+                .padding(bottom = 24.dp),
         ) {
             when (page) {
                 TranslateSettingsPage.ROOT -> SettingsPreferenceGroup(title = "") {
@@ -197,7 +206,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "ترجمة الصفحات",
                             summary = "التشغيل، لغة الصفحة، وقراءة النص",
-                            iconRes = R.drawable.ic_translate,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_translate),
                             onClick = { page = TranslateSettingsPage.PAGES },
                         )
                     }
@@ -205,7 +214,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "خط الترجمة وحجمها",
                             summary = "الخط والحجم والعرض العريض",
-                            iconRes = R.drawable.ic_format_size,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_format_size),
                             onClick = { page = TranslateSettingsPage.FONT },
                         )
                     }
@@ -213,7 +222,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "محرك الترجمة ومفتاحه",
                             summary = "المحرك والمفتاح والاختبار",
-                            iconRes = R.drawable.ic_bolt,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_bolt),
                             onClick = { page = TranslateSettingsPage.ENGINE },
                         )
                     }
@@ -221,7 +230,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "ترجمة الفصل كله",
                             summary = "الفصل كامل يترجم ويتحفظ للقراءة أوفلاين",
-                            iconRes = R.drawable.ic_list,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_list),
                             onClick = { page = TranslateSettingsPage.CHAPTER },
                         )
                     }
@@ -229,7 +238,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "مكان ملفات الترجمة",
                             summary = "مكان حفظ الصفحات المترجمة",
-                            iconRes = R.drawable.ic_folder,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_folder),
                             onClick = { page = TranslateSettingsPage.STORAGE },
                         )
                     }
@@ -237,7 +246,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "سجل الترجمة",
                             summary = "نسخ السجل ومسح الصفحات المترجمة",
-                            iconRes = R.drawable.ic_history,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_history),
                             onClick = { page = TranslateSettingsPage.LOG },
                         )
                     }
@@ -249,7 +258,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             title = "ترجمة الصفحات",
                             summary = "من ${sourceLanguage.englishName} إلى العربية. متوقفة افتراضياً.",
                             checked = enabled,
-                            iconRes = R.drawable.ic_translate,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_translate),
                             onCheckedChange = { value ->
                                 enabled = value
                                 TranslateSettings.setEnabled(activity, value)
@@ -266,7 +275,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 summary = "اترك هذا العنوان بدون ترجمة حتى لو الترجمة شغالة.",
                                 checked = excluded,
                                 enabled = enabled,
-                                iconRes = R.drawable.ic_translate,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_translate),
                                 onCheckedChange = { value ->
                                     excluded = value
                                     TranslateSettings.setMangaExcluded(activity, currentManga, value)
@@ -280,7 +289,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             summary = "ترجم كل صفحة وهي بتتفتح.",
                             checked = auto,
                             enabled = enabled,
-                            iconRes = R.drawable.ic_bolt,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_bolt),
                             onCheckedChange = { value ->
                                 auto = value
                                 TranslateSettings.setAuto(activity, value)
@@ -293,7 +302,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             summary = "ترجم الصفحتين اللي بعد الحالية قبل ما توصلهم.",
                             checked = prefetch > 0,
                             enabled = enabled,
-                            iconRes = R.drawable.ic_history,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_history),
                             onCheckedChange = { value ->
                                 prefetch = if (value) 2 else 0
                                 TranslateSettings.setPrefetchCount(activity, prefetch)
@@ -306,7 +315,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             summary = "ارسم لون البلونة الأصلي ورا النص العربي.",
                             checked = overlay,
                             enabled = enabled,
-                            iconRes = R.drawable.ic_images,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_images),
                             onCheckedChange = { value ->
                                 overlay = value
                                 TranslateSettings.setOverlayBackground(activity, value)
@@ -321,7 +330,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 SettingsChoiceOption(it, it.arabicName + " — " + it.englishName)
                             },
                             summary = "الترجمة دايماً بتطلع بالعربي.",
-                            iconRes = R.drawable.ic_language,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_language),
                             onValueChange = { option ->
                                 sourceLanguage = option
                                 TranslateSettings.setSourceLanguage(activity, option)
@@ -341,7 +350,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             } else {
                                 "صورة الصفحة مش بتسيب الموبايل."
                             },
-                            iconRes = R.drawable.ic_appearance,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_appearance),
                             onValueChange = { value ->
                                 cloudOcr = value
                                 TranslateSettings.setCloudOcr(activity, value)
@@ -359,7 +368,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 .filter { it != TranslateSettings.Font.USER }
                                 .map { SettingsChoiceOption(it, fontLabel(it)) },
                             summary = "الخط اللي بيترسم بيه النص العربي.",
-                            iconRes = R.drawable.ic_format_size,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_format_size),
                             onValueChange = { option ->
                                 fontChoice = option
                                 TranslateSettings.setFont(activity, option)
@@ -376,7 +385,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 SettingsChoiceOption(TranslateSettings.Size.LARGE, "كبير"),
                             ),
                             summary = "حجم النص جوه البالون.",
-                            iconRes = R.drawable.ic_format_size,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_format_size),
                             onValueChange = { option ->
                                 sizeChoice = option
                                 TranslateSettings.setSize(activity, option)
@@ -388,7 +397,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             title = "خط عريض",
                             summary = "ارسم النص المترجم عريض بدل العادي.",
                             checked = bold,
-                            iconRes = R.drawable.ic_format_size,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_format_size),
                             onCheckedChange = { value ->
                                 bold = value
                                 TranslateSettings.setBold(activity, value)
@@ -405,7 +414,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 hasUserFont -> "خط محفوظ على الموبايل. اضغط لاستخدامه."
                                 else -> "اختَر ملف خط من التخزين. بيفضل على الموبايل."
                             },
-                            iconRes = R.drawable.ic_folder_file,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_folder_file),
                             enabled = !importingFont,
                             onClick = { if (!importingFont) pickFontFile.launch(arrayOf("*/*")) },
                         )
@@ -415,7 +424,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             SettingsActionPreference(
                                 title = "إزالة خطك",
                                 summary = "امسح الخط اللي اخترته وارجع لخط النظام.",
-                                iconRes = R.drawable.ic_delete,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_delete),
                                 enabled = !importingFont,
                                 showChevron = false,
                                 onClick = {
@@ -433,7 +442,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "تراخيص الخطوط المضمّنة",
                             summary = "SIL Open Font License 1.1",
-                            iconRes = R.drawable.ic_list,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_list),
                             onClick = { showFontLicences = true },
                         )
                     }
@@ -461,7 +470,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 SettingsChoiceOption(TranslateEngine.HYBRID, "هجين (الأسرع والأفضل)"),
                             ),
                             summary = "السريع مجاني وبدون مفتاح. الهجين بيرسم السريع الأول وبعدين يستبدله.",
-                            iconRes = R.drawable.ic_bolt,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_bolt),
                             onValueChange = { option ->
                                 engine = option
                                 TranslateSettings.setEngine(activity, option)
@@ -475,7 +484,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             summary = "المفتاح بيتخزن على الموبايل بس، ومش بيتبعت لحد غير خدمة الترجمة اللي تختارها.",
                             placeholder = "API key",
                             isPassword = true,
-                            iconRes = R.drawable.ic_key,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_key),
                             onValueChange = { value ->
                                 aiKey = value
                                 TranslateSettings.setAiKey(activity, value)
@@ -491,7 +500,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 SettingsChoiceOption(AiProvider.OPENAI, "OpenAI-compatible"),
                             ),
                             summary = "Gemini بمفتاح Google AI Studio، أو أي خدمة بتتكلم OpenAI.",
-                            iconRes = R.drawable.ic_settings,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
                             onValueChange = { option ->
                                 provider = option
                                 TranslateSettings.setAiProvider(activity, option)
@@ -507,7 +516,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             } else {
                                 TranslateSettings.DEFAULT_OPENAI_MODEL
                             },
-                            iconRes = R.drawable.ic_settings,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
                             onValueChange = { value ->
                                 model = value
                                 TranslateSettings.setAiModel(activity, value)
@@ -520,7 +529,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 title = "Endpoint",
                                 value = endpoint,
                                 placeholder = TranslateSettings.DEFAULT_OPENAI_ENDPOINT,
-                                iconRes = R.drawable.ic_settings,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
                                 onValueChange = { value ->
                                     endpoint = value
                                     TranslateSettings.setAiEndpoint(activity, value)
@@ -532,7 +541,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = if (testing) "جاري الاختبار..." else "اختبار الترجمة",
                             summary = testResult.ifEmpty { "بيبعت جملة واحدة للمحرك ويتأكد إن المفتاح شغال." },
-                            iconRes = R.drawable.ic_check,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_check),
                             enabled = !testing,
                             showChevron = false,
                             onClick = {
@@ -590,7 +599,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                     else -> "%d صفحة جاهزة للترجمة. الشغل بيشتغل في الخلفية وانت بتقرا."
                                         .format(chapter.size)
                                 },
-                                iconRes = R.drawable.ic_list,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_list),
                             )
                         }
                         if (chapter.isNotEmpty()) {
@@ -602,7 +611,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                     } else {
                                         "الفصل كله بيترجم بالمحرك السريع، لأن حد الذكاء الاصطناعي اليومي مش بيكفي فصل كامل."
                                     },
-                                    iconRes = R.drawable.ic_translate,
+                                    icon = androidx.compose.ui.res.painterResource(R.drawable.ic_translate),
                                     enabled = chapterState?.running != true,
                                     showChevron = false,
                                     onClick = { TranslateRunner.translateChapter(activity, chapter) },
@@ -613,7 +622,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                     SettingsActionPreference(
                                         title = "إلغاء",
                                         summary = "وقف ترجمة الفصل الجاري.",
-                                        iconRes = R.drawable.ic_delete,
+                                        icon = androidx.compose.ui.res.painterResource(R.drawable.ic_delete),
                                         showChevron = false,
                                         onClick = { TranslateRunner.cancelChapter() },
                                     )
@@ -628,14 +637,14 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsInfoPreference(
                             title = "المكان الحالي",
                             summary = if (storageIsDefault) "ذاكرة التطبيق" else storagePath,
-                            iconRes = R.drawable.ic_folder,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_folder),
                         )
                     }
                     item {
                         SettingsActionPreference(
                             title = "تغيير المكان",
                             summary = storageStatus.ifEmpty { "اختَر مجلد من الموبايل، زي مكان تنزيل الفصول." },
-                            iconRes = R.drawable.ic_folder_file,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_folder_file),
                             enabled = !storageBusy,
                             showChevron = false,
                             onClick = { if (!storageBusy) pickStorageFolder.launch(null) },
@@ -646,7 +655,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             SettingsActionPreference(
                                 title = "رجوع لذاكرة التطبيق",
                                 summary = "انقل ملفات الترجمة لمكان التطبيق الأساسي.",
-                                iconRes = R.drawable.ic_storage,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_storage),
                                 enabled = !storageBusy,
                                 showChevron = false,
                                 onClick = {
@@ -686,7 +695,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                             SettingsActionPreference(
                                 title = "صلاحية كل الملفات",
                                 summary = "امنح التطبيق صلاحية الوصول لكل الملفات عشان يقدر يكتب في المجلد.",
-                                iconRes = R.drawable.ic_settings,
+                                icon = androidx.compose.ui.res.painterResource(R.drawable.ic_settings),
                                 showChevron = false,
                                 onClick = {
                                     runCatching {
@@ -711,14 +720,14 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                                 cacheSize / (1024f * 1024f),
                                 pinnedSize / (1024f * 1024f),
                             ),
-                            iconRes = R.drawable.ic_storage,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_storage),
                         )
                     }
                     item {
                         SettingsActionPreference(
                             title = "نسخ سجل الترجمة",
                             summary = "بيحط سجل الصفحات والتوقيتات على الحافظة.",
-                            iconRes = R.drawable.ic_copy,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_copy),
                             showChevron = false,
                             onClick = {
                                 runCatching {
@@ -744,7 +753,7 @@ private fun TranslateSettingsScreen(activity: ComponentActivity) {
                         SettingsActionPreference(
                             title = "مسح الصفحات المترجمة",
                             summary = "بيمسح الكاش. الفصول المترجمة في مجلدك مش بتتمسح.",
-                            iconRes = R.drawable.ic_delete,
+                            icon = androidx.compose.ui.res.painterResource(R.drawable.ic_delete),
                             showChevron = false,
                             onClick = {
                                 cache.clear()
