@@ -15,10 +15,6 @@ on:
         description: 'Release notes: what changed in this build'
         required: false
         default: ''
-      task:
-        description: 'Gradle assemble task'
-        required: false
-        default: ':app:assembleStandardBenchmark'
 
 permissions:
   contents: write
@@ -26,74 +22,84 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
-      - name: Checkout Pure (patch set)
-        uses: actions/checkout@v4
-        with:
-          path: pure
-
       - name: Checkout upstream Kototoro v2.8.2
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: Kototoro-app/Kototoro
           ref: v2.8.2
-          path: src
+          fetch-depth: 0
           submodules: recursive
 
-      - uses: actions/setup-java@v4
+      - name: Checkout the Pure chain
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.repository }}
+          ref: main
+          path: lite
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: gradle
 
-      - name: Apply the Pure patch set
-        run: |
-          python3 -m pip install --quiet pillow
-          python3 pure/patches/apply.py pure src
-
       - name: Decode keystore
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          openssl enc -d -aes-256-cbc -pbkdf2 -in pure/ci/release.keystore.enc \
-            -out "$RUNNER_TEMP/release.keystore" -pass env:KEYSTORE_PASSWORD
-          ls -l "$RUNNER_TEMP/release.keystore"
+          mkdir -p signing
+          openssl enc -d -aes-256-cbc -pbkdf2 -in lite/ci/release.keystore.enc \
+            -out "$RUNNER_TEMP/pure.keystore" -pass env:KEYSTORE_PASSWORD
+          ls -l "$RUNNER_TEMP/pure.keystore"
 
-      - name: Build
-        working-directory: src
+      - name: Apply the r35 chain on v2.8.2
+        run: |
+          mkdir -p lite/.github/workflows
+          cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
+          bash lite/manga_build_282.sh
+
+      - name: Pure identity
+        run: python3 lite/pure_identity.py
+
+      - name: Pure changes
+        run: bash lite/pure_features.sh
+
+      - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew ${{ inputs.task }} --no-daemon --stacktrace --max-workers=4 \
-            -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.keystore" \
+          ./gradlew :app:assembleBenchmark -PmangaOnlyArm64 --no-daemon --stacktrace \
+            -PRELEASE_STORE_FILE="$RUNNER_TEMP/pure.keystore" \
             -PRELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
             -PRELEASE_KEY_ALIAS=pure \
-            -PRELEASE_KEY_PASSWORD="$KEYSTORE_PASSWORD" > /tmp/build.log 2>&1 || {
-              grep -E "^e: |error:|FAILED|Execution failed|What went wrong|Caused by" /tmp/build.log | head -100 | cut -c1-400
-              tail -40 /tmp/build.log | cut -c1-400
+            -PRELEASE_KEY_PASSWORD="$KEYSTORE_PASSWORD" \
+            > /tmp/build.log 2>&1 || {
+              grep -E "^e: |error:|What went wrong|Execution failed" -A4 /tmp/build.log | head -150 | cut -c1-400
+              tail -30 /tmp/build.log | cut -c1-400
               exit 1
             }
 
       - name: Collect APK
         run: |
-          find src/app/build/outputs/apk -name "*.apk" -type f -printf "%p %s bytes\n"
-          APK=$(find src/app/build/outputs/apk -name "*arm64-v8a*.apk" | head -1)
-          [ -n "$APK" ] || APK=$(find src/app/build/outputs/apk -name "*.apk" | head -1)
+          find app/build/outputs/apk -name "*.apk" -type f -printf "%p %s bytes\n"
+          APK=$(find app/build/outputs/apk -name '*arm64-v8a*.apk' | head -1)
+          [ -n "$APK" ] || APK=$(find app/build/outputs/apk -name '*.apk' | head -1)
           cp "$APK" /tmp/pure.apk
           ls -l /tmp/pure.apk
           sha256sum /tmp/pure.apk
-          echo "--- largest entries in the apk ---"
-          unzip -l /tmp/pure.apk | sort -k1,1 -n -r | head -30
+          echo "--- largest entries ---"
+          unzip -l /tmp/pure.apk | sort -k1,1 -n -r | head -20
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: pure-apk
           path: /tmp/pure.apk
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: build-log
@@ -107,16 +113,15 @@ jobs:
           LABEL: ${{ inputs.label }}
           NOTES: ${{ inputs.notes }}
         run: |
-          VERSION=$(grep -oP "versionName = '\K[^']+" src/app/build.gradle | head -1)
+          VERSION=$(grep -oP "versionName = '\K[^']+" app/build.gradle | head -1)
           NAME=${LABEL:-$VERSION}
           cp /tmp/pure.apk "/tmp/pure-$VERSION.apk"
           {
             printf '%s\n\n' "pure $VERSION"
             printf '%s\n' "$NOTES"
             printf '\n---\n'
-            printf 'Based on Kototoro %s (arm64-v8a). Package org.skepsun.kototoro.pure, installs alongside other apps.\n' "$VERSION"
+            printf 'Kototoro %s, manga only, arm64-v8a. Package org.skepsun.kototoro.pure.\n' "$VERSION"
             printf 'SHA-256: '
             sha256sum /tmp/pure.apk | cut -d' ' -f1
           } > /tmp/notes.txt
-          gh release create "pure-$NAME" "/tmp/pure-$VERSION.apk" \
-            --title "pure $NAME" --notes-file /tmp/notes.txt
+          gh release create "pure-$NAME" "/tmp/pure-$VERSION.apk" --title "pure $NAME" --notes-file /tmp/notes.txt
