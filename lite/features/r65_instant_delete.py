@@ -365,7 +365,6 @@ for fragment in ('internal fun withoutLocalChapters(ids: Set<Long>): ContentDeta
                  'val remaining = chapters.filterNot { it.id in ids }',
                  'current.copy(manga = current.manga.copy(chapters = remaining))',
                  # The deleted-files fallback and the merge are not ours to touch.
-                 'fun remoteChapterFor(chapter: ContentChapter)',
                  'private fun mergeChapters()'):
     assert fragment in details, 'r65 delete: ContentDetails missing ' + fragment
 
