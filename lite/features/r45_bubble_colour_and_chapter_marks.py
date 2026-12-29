@@ -236,14 +236,14 @@ rep(SETTINGS, 'subtitle = "Paint a white box behind the Arabic text.",',
 
 # --- 2. Chapter rows: only the filled badge stays --------------------------
 
-rep(CARD, """            val translateEndsTheRow = onDownload == null
-            onTranslate?.let { translate ->""", """            val translateEndsTheRow = onDownload == null
-            // Only a chapter that has a translation (or one on its way) wears a mark: the filled
-            // badge, its partial dot, or the progress ring. The outline icon that used to sit on
-            // every row is gone; translating still lives in the selection toolbar and its menu.
-            val showTranslateMark = item.isTranslated || item.isTranslationStale ||
-                item.translationProgress != null
-            (if (showTranslateMark) onTranslate else null)?.let { translate ->""")
+rep(CARD, """                val translateEndsTheRow = onDownload == null
+                onTranslate?.let { translate ->""", """                val translateEndsTheRow = onDownload == null
+                // Only a chapter that has a translation (or one on its way) wears a mark: the filled
+                // badge, its partial dot, or the progress ring. The outline icon that used to sit on
+                // every row is gone; translating still lives in the selection toolbar and its menu.
+                val showTranslateMark = item.isTranslated || item.isTranslationStale ||
+                    item.translationProgress != null
+                (if (showTranslateMark) onTranslate else null)?.let { translate ->""")
 
 # --- Version ---------------------------------------------------------------
 
