@@ -13,9 +13,23 @@ except ImportError:
 RES = 'app/src/main/res'
 ICON = 'pure/assets/pure-icon-1024.png'
 
-icon = Image.open(ICON).convert('RGBA')
-bgc = icon.getpixel((512, 60))
+raw = Image.open(ICON).convert('RGBA')
+bgc = raw.getpixel((512, 60))
+if bgc[3] < 8:
+    # the corners of the source are cut away; read the colour from the middle of the top band
+    for y in (60, 120, 200):
+        for x in (512, 200, 800):
+            px = raw.getpixel((x, y))
+            if px[3] > 200:
+                bgc = px
+                break
+        if bgc[3] > 200:
+            break
 bg_hex = '#%02X%02X%02X' % bgc[:3]
+# The launcher icon is a square: a transparent corner would come out black once the webp drops
+# its alpha, so the artwork is laid on its own background colour first.
+icon = Image.new('RGBA', raw.size, bgc[:3] + (255,))
+icon.paste(raw, (0, 0), raw)
 print('icon source', icon.size, 'background', bg_hex)
 
 densities = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
