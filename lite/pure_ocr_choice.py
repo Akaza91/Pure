@@ -80,7 +80,7 @@ rep(OCR,
     private fun obtain(language: String): TextRecognizer = synchronized(clientsLock) {
         if (isKorean(language)) koreanClients.removeFirstOrNull() else clients.removeFirstOrNull()
     } ?: if (isKorean(language)) {
-        TextRecognition.getClient(KoreanTextRecognizerOptions.DEFAULT_OPTIONS)
+        TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
     } else {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
