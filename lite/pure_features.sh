@@ -37,6 +37,7 @@ run translation-off-until-tap lite/pure_translation_off.py
 run settings-cards lite/pure_settings_cards.py
 run source-language lite/pure_source_language.py
 run ocr-choice lite/pure_ocr_choice.py
+run text-colour lite/pure_text_colour.py
 run icon lite/pure_icon.py
 if [ -n "$FAILED" ]; then
   echo "FAILED SCRIPTS:$FAILED"
