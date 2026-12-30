@@ -4,7 +4,7 @@ p = 'app/build.gradle'
 s = open(p, encoding='utf-8').read()
 s2 = re.sub(r"applicationId '[^']+'", "applicationId 'org.skepsun.kototoro.pure'", s, count=1)
 assert s2 != s, 'applicationId not found'
-s = re.sub(r'versionCode = \d+', 'versionCode = 1504', s2, count=1)
+s = re.sub(r'versionCode = \d+', 'versionCode = 1505', s2, count=1)
 s = re.sub(r"versionName = '[^']+'", "versionName = '2.8.2'", s, count=1)
 # benchmark: no suffix (the applicationId above is final); sign with the repo keystore in CI
 old_bench = """\t\tbenchmark {
@@ -30,7 +30,7 @@ if old_bench in s:
 else:
     print('benchmark: block already adapted')
 open(p, 'w', encoding='utf-8').write(s)
-print('identity: org.skepsun.kototoro.pure vc1504 2.8.2')
+print('identity: org.skepsun.kototoro.pure vc1505 2.8.2')
 
 # app name
 st = 'app/src/main/res/values/strings.xml'
