@@ -147,4 +147,4 @@ jobs:
             printf 'SHA-256: '
             sha256sum /tmp/pure.apk | cut -d' ' -f1
           } > /tmp/notes.txt
-          gh release create "pure-$NAME" "/tmp/pure-$VERSION.apk" --title "pure $NAME" --notes-file /tmp/notes.txt
+          gh release create "pure-$NAME" "/tmp/pure-$VERSION.apk" --title "pure $NAME" --notes-file /tmp/notes.txt --repo "$GITHUB_REPOSITORY"
