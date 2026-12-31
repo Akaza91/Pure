@@ -14,8 +14,12 @@ FAILED_PATCHES=""
 normalise_vc() {
   local script="$1"
   local n
-  # the value a script expects to find is the lowest one it mentions (it bumps it upwards)
-  n=$(grep -oE 'versionCode = [0-9]+' "$script" 2>/dev/null | grep -oE '[0-9]+' | sort -n | head -1 || true)
+  # a script either bumps "versionCode = N" or asserts "expected N"; either way that is the
+  # value it wants to find, and the lowest one it mentions is the input, not the target
+  n=$(grep -oE 'expected [0-9]+' "$script" 2>/dev/null | grep -oE '[0-9]+' | sort -n | head -1 || true)
+  if [ -z "$n" ]; then
+    n=$(grep -oE 'versionCode = [0-9]+' "$script" 2>/dev/null | grep -oE '[0-9]+' | sort -n | head -1 || true)
+  fi
   [ -n "$n" ] || return 0
   python3 - "$n" <<'PYVC'
 import re
