@@ -96,7 +96,7 @@ jobs:
           git config user.name build
           git add -A -- . ':!pure'
           git commit -q -m "post-chain tree" || true
-          git push -f origin HEAD:refs/heads/chain-tree
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/chain-tree
 
       - name: Diagnose reader sheet
         if: always()
