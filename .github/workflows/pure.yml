@@ -85,13 +85,10 @@ jobs:
       - name: Diagnose compile anchors
         if: always()
         run: |
-          echo '=== fork video dir'; ls app/src/main/kotlin/org/skepsun/kototoro/video 2>&1 | head -3
-          echo '=== DDM imports'; sed -n '1,22p' app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt
-          echo '=== RVM detect'; grep -n -B5 -A8 'detectReaderMode' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt | head -50
-          echo '=== RVM origin'; grep -n 'origin' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt | head -20
-          echo '=== SA 183-192'; sed -n '183,192p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
-          echo '=== SA 452-466'; sed -n '452,466p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
-          echo '=== SA 1445-1458'; sed -n '1445,1458p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
+          F=app/src/main/kotlin/org/skepsun/kototoro/reader/mangatranslate/TranslateSettingsActivity.kt
+          echo '=== root rows'; grep -n -A5 'SettingsActionPreference(' "$F" | head -60
+          echo '=== titles'; grep -n 'title = ' "$F" | head -20
+          echo '=== lens'; grep -n 'LensOcrEngine\|lens' "$F" | head -10
 
       - name: Pure changes
         run: bash lite/pure_features.sh
