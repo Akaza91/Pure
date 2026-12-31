@@ -118,7 +118,7 @@ def main():
         shutil.copyfile(WEIGHTS_SRC, WEIGHTS_DST)
         print('r39: kept the smart zoom weights in main assets (%d bytes)' % os.path.getsize(WEIGHTS_DST))
     else:
-        print('r39: no weights at ' + WEIGHTS_SRC)
+        note('no weights at ' + WEIGHTS_SRC)
         failures += 1
 
     text = read(GRADLE) if os.path.exists(GRADLE) else ''
@@ -126,7 +126,7 @@ def main():
         write(GRADLE, text.replace(PACKAGING_RULE, '', 1))
         print('r39: kept libsmart_zoom.so in the APK')
     elif "'**/libsmart_zoom.so'" in text:
-        print('r39: the smart zoom packaging rule is not the shape expected')
+        note('the smart zoom packaging rule is not the shape expected')
         failures += 1
 
     text = read(MODEL) if os.path.exists(MODEL) else ''
@@ -134,7 +134,7 @@ def main():
         write(MODEL, text.replace(LOAD_OLD, LOAD_NEW, 1))
         print('r39: the model loads the weights with its own engine')
     elif LOAD_NEW not in text:
-        print('r39: the detector selection in SmartZoomTextModel was not found')
+        note('the detector selection in SmartZoomTextModel was not found')
         failures += 1
 
     # --- the option, its callback and its labels -----------------------------
