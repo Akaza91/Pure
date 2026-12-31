@@ -82,6 +82,18 @@ jobs:
           echo '--- core-ui ChapterItemCard cardColors'; grep -n -A10 'CardDefaults.cardColors' core-ui/src/commonMain/kotlin/org/skepsun/kototoro/core/ui/chapters/ChapterItemCard.kt | head -40
           echo '--- ReaderActivity translateActive'; grep -n -B3 -A3 'translateActive' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderActivity.kt | head -40
 
+      - name: Diagnose compile anchors
+        if: always()
+        run: |
+          echo '=== merge evidence'; git log --oneline -3
+          echo '=== sourcescore dir'; ls app/src/main/kotlin/org/skepsun/kototoro/sourcescore/ 2>&1 | head
+          echo '=== Content.kt isNsfw'; grep -n 'isNsfw' app/src/main/kotlin/org/skepsun/kototoro/core/model/Content.kt | head
+          echo '=== DownloadDialogViewModel'; wc -l app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt; sed -n '270,300p' app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt
+          echo '=== DetectReaderModeUseCase'; cat app/src/main/kotlin/org/skepsun/kototoro/reader/domain/DetectReaderModeUseCase.kt
+          echo '=== ReaderModeSession 110-135'; sed -n '110,135p' app/src/main/kotlin/org/skepsun/kototoro/reader/domain/ReaderModeSession.kt
+          echo '=== ReaderViewModel 405-435'; sed -n '405,435p' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt
+          echo '=== SettingsActivity'; sed -n '183,190p;455,462p;1448,1455p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
+
       - name: Pure changes
         run: bash lite/pure_features.sh
 
