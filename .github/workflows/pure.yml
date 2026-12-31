@@ -159,6 +159,24 @@ jobs:
           path: /tmp/build.log
           if-no-files-found: ignore
 
+      - name: Check the smart zoom path in the APK
+        run: |
+          python3 - <<'PY'
+          import sys, zipfile
+          apk = '/tmp/pure.apk'
+          with zipfile.ZipFile(apk) as z:
+              names = z.namelist()
+              dex = b''.join(z.read(n) for n in names if n.startswith('classes') and n.endswith('.dex'))
+          want = [b'models/smart_zoom.weights', b'smart_zoom']
+          missing = [w.decode() for w in want if w not in dex]
+          print('dex strings present:', [w.decode() for w in want if w in dex])
+          print('weights in apk:', 'assets/models/smart_zoom.weights' in names)
+          print('engine in apk:', 'lib/arm64-v8a/libsmart_zoom.so' in names)
+          if missing:
+              print('MISSING FROM DEX: ' + ', '.join(missing))
+              sys.exit(1)
+          PY
+
       - name: Publish release
         if: ${{ inputs.release }}
         env:
