@@ -85,14 +85,13 @@ jobs:
       - name: Diagnose compile anchors
         if: always()
         run: |
-          echo '=== merge evidence'; git log --oneline -3
-          echo '=== sourcescore dir'; ls app/src/main/kotlin/org/skepsun/kototoro/sourcescore/ 2>&1 | head
-          echo '=== Content.kt isNsfw'; grep -n 'isNsfw' app/src/main/kotlin/org/skepsun/kototoro/core/model/Content.kt | head
-          echo '=== DownloadDialogViewModel'; wc -l app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt; sed -n '270,300p' app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt
-          echo '=== DetectReaderModeUseCase'; cat app/src/main/kotlin/org/skepsun/kototoro/reader/domain/DetectReaderModeUseCase.kt
-          echo '=== ReaderModeSession 110-135'; sed -n '110,135p' app/src/main/kotlin/org/skepsun/kototoro/reader/domain/ReaderModeSession.kt
-          echo '=== ReaderViewModel 405-435'; sed -n '405,435p' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt
-          echo '=== SettingsActivity'; sed -n '183,190p;455,462p;1448,1455p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
+          echo '=== fork video dir'; ls app/src/main/kotlin/org/skepsun/kototoro/video 2>&1 | head -3
+          echo '=== DDM imports'; sed -n '1,22p' app/src/main/kotlin/org/skepsun/kototoro/download/ui/dialog/DownloadDialogViewModel.kt
+          echo '=== RVM detect'; grep -n -B5 -A8 'detectReaderMode' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt | head -50
+          echo '=== RVM origin'; grep -n 'origin' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderViewModel.kt | head -20
+          echo '=== SA 183-192'; sed -n '183,192p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
+          echo '=== SA 452-466'; sed -n '452,466p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
+          echo '=== SA 1445-1458'; sed -n '1445,1458p' app/src/main/kotlin/org/skepsun/kototoro/settings/SettingsActivity.kt
 
       - name: Pure changes
         run: bash lite/pure_features.sh
