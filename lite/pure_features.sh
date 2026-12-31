@@ -39,6 +39,7 @@ run source-language lite/pure_source_language.py
 run ocr-choice lite/pure_ocr_choice.py
 run text-colour lite/pure_text_colour.py
 run lens-and-english lite/r36_lens_english.py
+run menu-order lite/r37_menu_order.py
 run icon lite/pure_icon.py
 if [ -n "$FAILED" ]; then
   echo "FAILED SCRIPTS:$FAILED"
