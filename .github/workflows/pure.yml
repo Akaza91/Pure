@@ -82,6 +82,13 @@ jobs:
           echo '--- core-ui ChapterItemCard cardColors'; grep -n -A10 'CardDefaults.cardColors' core-ui/src/commonMain/kotlin/org/skepsun/kototoro/core/ui/chapters/ChapterItemCard.kt | head -40
           echo '--- ReaderActivity translateActive'; grep -n -B3 -A3 'translateActive' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderActivity.kt | head -40
 
+      - name: Pure changes
+        run: bash lite/pure_features.sh
+
+      - name: Pure identity
+        if: always()
+        run: python3 lite/pure_identity.py
+
       - name: Diagnose compile anchors
         if: always()
         run: |
@@ -89,13 +96,6 @@ jobs:
           echo '=== root rows'; grep -n -A5 'SettingsActionPreference(' "$F" | head -60
           echo '=== titles'; grep -n 'title = ' "$F" | head -20
           echo '=== lens'; grep -n 'LensOcrEngine\|lens' "$F" | head -10
-
-      - name: Pure changes
-        run: bash lite/pure_features.sh
-
-      - name: Pure identity
-        if: always()
-        run: python3 lite/pure_identity.py
 
       - name: Build APK
         env:
