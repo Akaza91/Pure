@@ -199,12 +199,19 @@ def main():
         "        smartZoom = smartZoom,\n        smartZoomModel = smartZoomModel,\n",
         'smart zoom handed to the tap gestures', failures)
 
-    failures = replace(
-        CONTROLLER,
-        "    initialEInkModeEnabled: Boolean = false,\n",
-        "    initialEInkModeEnabled: Boolean = false,\n"
-        "    private val smartZoomModel: SmartZoomModel? = null,\n",
-        'smart zoom model on the controller', failures)
+    text = read(CONTROLLER) if os.path.exists(CONTROLLER) else ''
+    if 'smartZoomModel: SmartZoomModel?' in text:
+        print('r39: the controller already takes the model')
+    elif re.search(r'^\s*(private val )?initialEInkModeEnabled:', text, re.M):
+        text = re.sub(
+            r'^(\s*)((?:private val )?initialEInkModeEnabled:)',
+            r'\1private val smartZoomModel: SmartZoomModel? = null,\n\1\2',
+            text, count=1, flags=re.M)
+        write(CONTROLLER, text)
+        print('r39: smart zoom model on the controller')
+    else:
+        note('no anchor for the controller constructor in ComposeReaderController.kt')
+        failures += 1
 
     failures = replace(
         CONTROLLER,
