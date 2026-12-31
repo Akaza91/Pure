@@ -394,6 +394,11 @@ run_patch r39_smart_zoom lite/r39_smart_zoom.py
 git add -A
 git commit -q -m "smart zoom" || true
 
+### r40: the engine library the detector loads, which this build has no CMake target for
+run_patch r40_smart_zoom_so lite/r40_smart_zoom_so.py
+git add -A
+git commit -q -m "the smart zoom engine library" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
