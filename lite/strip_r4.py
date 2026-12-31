@@ -75,51 +75,67 @@ if 'community' in SECTIONS:
     p = APP + '/details/ui/compose/DetailsScreenScrollable.kt'
     drop_lines(p, r'^import org\.skepsun\.kototoro\.community\.')
     cut(p, 'val communityContent = remember(mangaDetails)', 'val communityState = communityViewModel.state.collectAsStateWithLifecycle().value')
-    rep(p, 'metaRatingValue = communityState?.rating?.let { formatCommunityScore(it.mean) } ?: sourceScore,', 'metaRatingValue = sourceScore,')
-    # 2.8.2: onMetaRatingClick is a when{} with a pure-edition sheet branch; r35 had no
-    # community/pure rating UI, so it stays null and the pure sheet entry points go too.
-    rep(p, '''            onMetaRatingClick = when {
+    if 'showPureRatingCommentsSheet' in rd(p):
+        rep(p, 'metaRatingValue = communityState?.rating?.let { formatCommunityScore(it.mean) } ?: sourceScore,', 'metaRatingValue = sourceScore,')
+        # 2.8.2: onMetaRatingClick is a when{} with a pure-edition sheet branch; r35 had no
+        # community/pure rating UI, so it stays null and the pure sheet entry points go too.
+        rep(p, '''            onMetaRatingClick = when {
                 isPureEdition -> { { showPureRatingCommentsSheet = true } }
                 communityContent != null && !preferLightweightFirstFrame -> {
                     { ratingScope.launch { ratingBringIntoView.bringIntoView() } }
                 }
                 else -> null
             },''', '            onMetaRatingClick = null,')
-    rep(p, '''            onOpenRatingAndCommentsSheet = if (isPureEdition) {
+        rep(p, '''            onOpenRatingAndCommentsSheet = if (isPureEdition) {
                 { showPureRatingCommentsSheet = true }
             } else {
                 null
             },''', '            onOpenRatingAndCommentsSheet = null,')
-    rep(p, '''        var showPureRatingCommentsSheet by rememberSaveable(communityContent?.id ?: content?.id) {
+        rep(p, '''        var showPureRatingCommentsSheet by rememberSaveable(communityContent?.id ?: content?.id) {
             mutableStateOf(false)
         }
 ''', '')
-    # 2.8.2: rating host sits one level deeper (DetailsLowerPartHost) and is pure-gated;
-    # the pure-edition rating/comments sheet below it is new and community-fed, so both go.
-    cut(p, 'if (!preferLightweightFirstFrame && !isPureEdition && communityContent != null) {',
-        'modifier = Modifier.bringIntoViewRequester(ratingBringIntoView),')
-    # cut() removed through the modifier line; drop the two closing lines it left behind
-    rep(p, '''                    )
+        # 2.8.2: rating host sits one level deeper (DetailsLowerPartHost) and is pure-gated;
+        # the pure-edition rating/comments sheet below it is new and community-fed, so both go.
+        cut(p, 'if (!preferLightweightFirstFrame && !isPureEdition && communityContent != null) {',
+            'modifier = Modifier.bringIntoViewRequester(ratingBringIntoView),')
+        # cut() removed through the modifier line; drop the two closing lines it left behind
+        rep(p, '''                    )
                 }
                 if (isPureEdition && showPureRatingCommentsSheet) {''',
-        '''                if (isPureEdition && showPureRatingCommentsSheet) {''')
-    cut(p, 'if (isPureEdition && showPureRatingCommentsSheet) {',
-        'onDismissRequest = { showPureRatingCommentsSheet = false },')
-    rep(p, '''                        onOpenExternal = { url ->
+            '''                if (isPureEdition && showPureRatingCommentsSheet) {''')
+        cut(p, 'if (isPureEdition && showPureRatingCommentsSheet) {',
+            'onDismissRequest = { showPureRatingCommentsSheet = false },')
+        rep(p, '''                        onOpenExternal = { url ->
                             showPureRatingCommentsSheet = false
                             onActionClick(DetailsAction.OpenWebUrl(url))
                         },
                     )
                 }
 ''', '')
-    # DetailsSheets.kt: the sheet composable itself (last function in the file) is
-    # community-typed; truncate it and its imports.
-    p2 = APP + '/details/ui/compose/DetailsSheets.kt'
-    drop_lines(p2, r'^import org\.skepsun\.kototoro\.community\.')
-    s2 = rd(p2)
-    i = s2.find('/**\n * Unified draggable-to-dismiss rating & comments sheet')
-    assert i > 0, 'DetailsRatingAndCommentsSheet doc not found'
-    wr(p2, s2[:i].rstrip('\n') + '\n')
+        rep(p, '        val ratingBringIntoView = remember { BringIntoViewRequester() }\n', '')
+        rep(p, '        val ratingScope = rememberCoroutineScope()\n', '')
+    else:
+        # 2.8.4: the details screen was rebuilt around DetailsHeader and DetailsLowerPartHost, and
+        # what is left of the community here is the ratings/comments sheet, its view model and the
+        # tracking refs it was fed. The rating taps and the sheet go, the source score stays.
+        cut(p, 'var showRatingCommentsSheet by rememberSaveable(communityContent?.id ?: content?.id) {',
+            '} else null')
+        rep(p, '''            metaRatingValue = communityState?.rating?.let { formatCommunityScore(it.mean) } ?: sourceScore,
+            hasCommunityRating = communityState?.myStars != null,''',
+            '''            metaRatingValue = sourceScore,
+            hasCommunityRating = false,''')
+        rep(p, '            onOpenRatingAndCommentsSheet = openRatings,',
+            '            onOpenRatingAndCommentsSheet = null,')
+        s = rd(p)
+        m = re.search(r'\n        if \(showRatingCommentsSheet\) \{\n.*?\n        \}\n', s, re.S)
+        assert m, 'DetailsScreenScrollable.kt: the ratings sheet block not found'
+        wr(p, s[:m.start()] + '\n' + s[m.end():])
+        for gone in ('communityState', 'communityViewModel', 'CommunityRatingViewModel',
+                     'showRatingCommentsSheet', 'openRatings', 'formatCommunityScore'):
+            assert gone not in rd(p), 'DetailsScreenScrollable.kt still mentions ' + gone
+
+    # the source score came from the community content; keep it off the plain content instead
     rep(p, '''        val sourceScore = remember(communityContent?.hasRating, communityContent?.rating) {
             communityContent?.takeIf { it.hasRating }
                 ?.let { String.format(java.util.Locale.getDefault(), "%.1f", it.rating * 10f) }
@@ -128,8 +144,17 @@ if 'community' in SECTIONS:
             sourceContent?.takeIf { it.hasRating }
                 ?.let { String.format(java.util.Locale.getDefault(), "%.1f", it.rating * 10f) }
         }''')
-    rep(p, '        val ratingBringIntoView = remember { BringIntoViewRequester() }\n', '')
-    rep(p, '        val ratingScope = rememberCoroutineScope()\n', '')
+    assert 'communityContent' not in rd(p), 'DetailsScreenScrollable.kt still mentions communityContent'
+
+    # DetailsSheets.kt: the sheet composable itself (last function in the file) is
+    # community-typed; truncate it and its imports.
+    p2 = APP + '/details/ui/compose/DetailsSheets.kt'
+    drop_lines(p2, r'^import org\.skepsun\.kototoro\.community\.')
+    s2 = rd(p2)
+    i = s2.find('/**\n * Unified draggable-to-dismiss rating & comments sheet')
+    assert i > 0, 'DetailsRatingAndCommentsSheet doc not found'
+    wr(p2, s2[:i].rstrip('\n') + '\n')
+    assert 'community' not in rd(p2), 'DetailsSheets.kt still mentions community'
 
     # suggestions worker: community candidates are gone
     p = APP + '/suggestions/ui/SuggestionsWorker.kt'
