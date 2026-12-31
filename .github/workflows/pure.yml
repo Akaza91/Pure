@@ -72,6 +72,36 @@ jobs:
           path: /tmp/tree.tgz
           if-no-files-found: ignore
 
+      - name: Publish the post-chain tree to a branch
+        if: always()
+        continue-on-error: true
+        run: |
+          git checkout -q -B diag-tree
+          git add -A -- . ':!pure'
+          git -c user.email=build@local -c user.name=build commit -q -m "post-chain tree" || true
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" diag-tree:refs/heads/diag-tree
+
+      - name: Dump the smart zoom wiring
+        if: always()
+        run: |
+          R=app/src/main/kotlin/org/skepsun/kototoro/reader
+          echo '--- ScreenRoot params'
+          grep -n 'smartZoom\|SmartZoom' $R/ui/compose/ComposeReaderScreenRoot.kt | head -20
+          echo '--- ScreenRoot gesture call'
+          grep -n -A10 'val readerModifier' $R/ui/compose/ComposeReaderScreenRoot.kt | head -16
+          echo '--- Controller'
+          grep -n 'smartZoom\|SmartZoom' $R/ui/compose/ComposeReaderController.kt | head -10
+          echo '--- ReaderActivity'
+          grep -n 'smartZoom\|SmartZoom' $R/ui/ReaderActivity.kt | head -20
+          echo '--- tap grid in core-ui'
+          grep -n 'smartZoom\|SmartZoomLens' core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderTapGrid.kt | head -20
+          echo '--- who calls readerTapGestures'
+          grep -rn 'readerTapGestures(' app/src core-ui/src --include=*.kt | head -10
+          echo '--- lens mounting'
+          grep -rn 'SmartZoomLens(\|smartZoomLens(' core-ui/src app/src --include=*.kt | head -10
+          echo '--- model file head'
+          sed -n '55,75p' $R/translate/domain/SmartZoomTextModel.kt
+
       - name: Dump anchors
         if: always()
         run: |
