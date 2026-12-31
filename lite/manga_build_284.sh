@@ -384,6 +384,11 @@ run_patch r35_translation_fix lite/r35_translation_fix.py
 git add -A
 git commit -q -m "a faster chapter queue" || true
 
+### r38: files the manga-only merge left as hybrids against 2.8.4
+run_patch r38_merge_hybrids lite/r38_merge_hybrids.py
+git add -A
+git commit -q -m "a faster chapter queue" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
