@@ -24,11 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Checkout upstream Kototoro v2.8.2
+      - name: Checkout upstream Kototoro v2.8.4
         uses: actions/checkout@v5
         with:
           repository: Kototoro-app/Kototoro
-          ref: v2.8.2
+          ref: v2.8.4
           fetch-depth: 0
           submodules: recursive
 
@@ -53,13 +53,13 @@ jobs:
             -out "$RUNNER_TEMP/pure.keystore" -pass env:KEYSTORE_PASSWORD
           ls -l "$RUNNER_TEMP/pure.keystore"
 
-      - name: Apply the r35 chain on v2.8.2
+      - name: Apply the r35 chain on v2.8.4
         run: |
           cp -r pure/lite ./lite
           ls lite | head -20
           mkdir -p lite/.github/workflows
           cp lite/patchblob/lite2nt.yml lite/.github/workflows/lite2nt.yml
-          bash lite/manga_build_282.sh
+          bash lite/manga_build_284.sh
 
       - name: Snapshot post-chain tree
         if: always()
