@@ -134,9 +134,23 @@ def main():
     if LOAD_OLD in text:
         write(MODEL, text.replace(LOAD_OLD, LOAD_NEW, 1))
         print('r39: the model loads the weights with its own engine')
+        text = read(MODEL)
     elif LOAD_NEW not in text:
         note('the detector selection in SmartZoomTextModel was not found')
         failures += 1
+
+    # This build carries no ONNX runtime, so the detector's ONNX half has nothing to compile against.
+    if 'private class OnnxDetector' in text:
+        start = text.index('    private class OnnxDetector(model: ByteArray) : Detector {')
+        end = text.index('    private companion object {', start)
+        text = text[:start] + text[end:]
+        for line in ('import ai.onnxruntime.OnnxTensor\n',
+                     'import ai.onnxruntime.OrtEnvironment\n',
+                     'import ai.onnxruntime.OrtSession\n',
+                     'import java.nio.FloatBuffer\n'):
+            text = text.replace(line, '')
+        write(MODEL, text)
+        print('r39: dropped the ONNX half of the detector')
 
     # --- the option, its callback and its labels -----------------------------
     failures = replace(
