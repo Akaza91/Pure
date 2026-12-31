@@ -70,6 +70,9 @@ def replace(path, old, new, what, failures, count=1):
 def main():
     failures = 0
 
+    for path in (CORE, SHEET, ROOT, CONTROLLER, ACTIVITY, GRADLE, MODEL):
+        print('r39: %s %s' % ('found' if os.path.exists(path) else 'MISSING', path))
+
     # --- the detector itself -------------------------------------------------
     if os.path.exists(WEIGHTS_SRC):
         os.makedirs(os.path.dirname(WEIGHTS_DST), exist_ok=True)
