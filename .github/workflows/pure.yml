@@ -89,14 +89,6 @@ jobs:
         if: always()
         run: python3 lite/pure_identity.py
 
-      - name: Diagnose compile anchors
-        if: always()
-        run: |
-          F=app/src/main/kotlin/org/skepsun/kototoro/reader/mangatranslate/TranslateSettingsActivity.kt
-          echo '=== root rows'; grep -n -A5 'SettingsActionPreference(' "$F" | head -60
-          echo '=== titles'; grep -n 'title = ' "$F" | head -20
-          echo '=== lens'; grep -n 'LensOcrEngine\|lens' "$F" | head -10
-
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
