@@ -63,7 +63,9 @@ MANIFEST = R + '/app/src/main/AndroidManifest.xml'
 if 'community' in SECTIONS:
     print('== community')
     rm(APP + '/community')
-    for m in ['core-ui', 'core-domain', 'core-net']:
+    # 2.8.4: core-domain/community/domain is a self-contained type package that sourcescore/domain imports
+    # (CommunitySources, CommunityMedium); keep it and drop only the UI and net sides.
+    for m in ['core-ui', 'core-net']:
         rm(R + '/%s/src/commonMain/kotlin/org/skepsun/kototoro/community' % m,
            R + '/%s/src/androidMain/kotlin/org/skepsun/kototoro/community' % m,
            R + '/%s/src/jvmMain/kotlin/org/skepsun/kototoro/community' % m)
