@@ -89,6 +89,15 @@ jobs:
         if: always()
         run: python3 lite/pure_identity.py
 
+      - name: Diagnose reader sheet
+        if: always()
+        run: |
+          echo '=== core-ui sheet file'; ls -l core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ReaderDestinationOptionsSheet.kt 2>&1
+          echo '=== app sheet refs'; grep -n 'ReaderDestinationOptionsSheet\|smartZoom\|ReaderOptionsTab(' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt | head -20
+          echo '=== app sheet lines'; wc -l app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt
+          echo '=== smartZoom in tree'; grep -rln 'smartZoom' core-ui/src app/src/main/kotlin | head -20
+          echo '=== sheet modes tag'; grep -rn 'reader-options-modes\|reader-smart-zoom' core-ui/src app/src/main/kotlin | head -5
+
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
