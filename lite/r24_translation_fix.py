@@ -42,17 +42,24 @@ rep(STATE,
     '    val onClearTranslation: () -> Unit = {},\n')
 
 # 2. and the bar shows it, next to translate and cancel
-rep(DOCK,
-    '                if (state.canCancelTranslation) {\n',
-    '                if (state.canClearTranslation) {\n'
-    '                    ChapterSelectionActionButton(onClick = state.onClearTranslation) {\n'
-    '                        Icon(\n'
-    '                            painter = rememberSafePainter(R.drawable.ic_delete),\n'
-    '                            contentDescription = stringResource(R.string.clear_chapter_translation),\n'
-    '                        )\n'
-    '                    }\n'
-    '                }\n'
-    '                if (state.canCancelTranslation) {\n')
+CLEAR_BUTTON = ('                if (state.canClearTranslation) {\n'
+                '                    ChapterSelectionActionButton(onClick = state.onClearTranslation) {\n'
+                '                        Icon(\n'
+                '                            painter = rememberSafePainter(R.drawable.ic_delete),\n'
+                '                            contentDescription = stringResource(R.string.clear_chapter_translation),\n'
+                '                        )\n'
+                '                    }\n'
+                '                }\n')
+# 2.8.4 guards the row on the edition; 2.8.2 had no guard, so take whichever is there
+for CANCEL_ANCHOR in ('                if (!EditionProfile.isPure && state.canCancelTranslation) {\n',
+                      '                if (state.canCancelTranslation) {\n'):
+    dock_text = open(DOCK, encoding='utf-8').read()
+    if CANCEL_ANCHOR in dock_text:
+        with open(DOCK, 'w', encoding='utf-8') as handle:
+            handle.write(dock_text.replace(CANCEL_ANCHOR, CLEAR_BUTTON + CANCEL_ANCHOR, 1))
+        break
+else:
+    die('DetailsDock.kt: the cancel-translation row is not where it was expected')
 
 # 3. a label for it
 rep(STRINGS,
