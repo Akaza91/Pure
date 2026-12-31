@@ -50,6 +50,7 @@ ROW = """        item {
 
 
 RESTORE = [
+    'app/src/pure/assets/models/smart_zoom.weights',
     'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomTextModel.kt',
     'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomNative.kt',
 ]
