@@ -28,6 +28,7 @@ IMPORTS = {
     ],
     RVM: [
         'org.skepsun.kototoro.core.prefs.ReaderMode',
+        'org.skepsun.kototoro.core.prefs.ReaderModeOrigin',
         'org.skepsun.kototoro.reader.domain.DetectReaderModeUseCase',
     ],
 }
@@ -38,6 +39,20 @@ INSTALL_RETURN_OLD = 'onInstallerActivityReturned()'
 INSTALL_RETURN_NEW = 'onInstallerActivityReturned(taskId)'
 
 # 2.8.4's use case answers with a verdict about the pages, not with a mode; the reader maps it.
+SAVE_MODE_OLD = (
+    '            dataRepository.saveReaderMode(\n'
+    '                manga = manga,\n'
+    '                mode = newMode,\n'
+    '            )\n'
+)
+SAVE_MODE_NEW = (
+    '            dataRepository.saveReaderMode(\n'
+    '                manga = manga,\n'
+    '                mode = newMode,\n'
+    '                origin = ReaderModeOrigin.MANUAL,\n'
+    '            )\n'
+)
+
 DETECT_OLD = '                                detectReaderModeUseCase(manga, newState)\n'
 DETECT_NEW = (
     '                                when (detectReaderModeUseCase(manga, newState.chapterId)) {\n'
@@ -96,6 +111,14 @@ def main():
         print('gave the installer-return call its task id in %d places' % count)
 
     text = read(RVM)
+    if SAVE_MODE_OLD not in text:
+        print('r38: saveReaderMode call not found in ReaderViewModel.kt')
+        failures += 1
+    else:
+        write(RVM, text.replace(SAVE_MODE_OLD, SAVE_MODE_NEW, 1))
+        print('told saveReaderMode the switch was manual in ReaderViewModel.kt')
+        text = read(RVM)
+
     if DETECT_OLD not in text:
         print('r38: reader mode detection call not found in ReaderViewModel.kt')
         failures += 1
