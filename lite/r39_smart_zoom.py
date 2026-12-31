@@ -208,6 +208,13 @@ def main():
         "    smartZoomModel: SmartZoomModel? = null,\n",
         'smart zoom parameters on the reader root', failures)
 
+    # 2.8.4's gesture layer reports the same interaction through onInteraction, so the fork's extra
+    # callback has nothing left to do.
+    text = read(ROOT) if os.path.exists(ROOT) else ''
+    if '        onMovedInteraction = onMovedInteraction,\n' in text:
+        write(ROOT, text.replace('        onMovedInteraction = onMovedInteraction,\n', '', 1))
+        print('r39: dropped the fork-only moved-interaction argument')
+
     failures = replace(
         ROOT,
         "        onLongTap = onGridLongTap,\n        doubleTapSlop = doubleTapSlop,\n",
