@@ -38,6 +38,17 @@ def write(path, text):
         handle.write(text)
 
 
+def rep_optional(path, old, new, count=1):
+    """Remove or replace something the merge may or may not have left behind."""
+    with open(path, encoding='utf-8') as handle:
+        text = handle.read()
+    if old not in text:
+        return False
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(text.replace(old, new, count))
+    return True
+
+
 def rep(path, old, new, count=1):
     text = read(path)
     found = text.count(old)
@@ -68,9 +79,14 @@ rm(CORE_LIB + '/LibraryTrackingDriveSync.kt')
 rm('app/src/main/res/layout/video_player_view_texture.xml')
 
 # --- 2. Google Drive sync: no tracking bindings in a backup that has no Drive sync --------
-rep(BACKUP, 'import org.skepsun.kototoro.core.library.applyBackupTrackingBindings\n', '')
-rep(BACKUP, 'import org.skepsun.kototoro.core.library.dumpDriveTrackingBindings\n', '')
-rep(BACKUP, 'import org.skepsun.kototoro.sync.google.data.model.SyncTrackingBinding\n', '')
+# an import that 2.8.4 no longer has is already gone, and that is what we want anyway
+for gone_import in ('import org.skepsun.kototoro.core.library.applyBackupTrackingBindings\n',
+                    'import org.skepsun.kototoro.core.library.dumpDriveTrackingBindings\n',
+                    'import org.skepsun.kototoro.sync.google.data.model.SyncTrackingBinding\n'):
+    backup_text = open(BACKUP, encoding='utf-8').read()
+    if gone_import in backup_text:
+        with open(BACKUP, 'w', encoding='utf-8') as handle:
+            handle.write(backup_text.replace(gone_import, '', 1))
 rep(BACKUP,
     '''                BackupSection.TRACKING_BINDINGS -> {
                     val bindings = database.withTransaction { database.dumpDriveTrackingBindings() }
@@ -89,8 +105,32 @@ rep(BACKUP,
 ''',
     '''                val portableTracking = false
 ''')
-rep(BACKUP,
-    '''                    // Always merge explicit links and unlinks, including in snapshot-replace mode.
+TRACKING_GONE = '''                    BackupSection.TRACKING_BINDINGS -> CompositeResult.EMPTY
+
+'''
+# 2.8.4 threads olderBackups through the tracking restore, so the block it replaces differs.
+TRACKING_284 = '''                    // Always merge explicit links and unlinks, including in snapshot-replace mode.
+                    // An absent section in a legacy ZIP never clears local tracking state.
+                    BackupSection.TRACKING_BINDINGS -> sectionInput
+                        .readJsonArray(SyncTrackingBinding.serializer())
+                        .filter {
+                            !EditionProfile.isPure || PureContentPolicy.isSupported(it.owner.source, it.owner.contentType)
+                        }
+                        .chunked(RESTORE_TRANSACTION_BATCH_SIZE)
+                        .restoreToDb("TRACKING_BINDINGS", batchSize = 1, olderBackups = olderBackups) { rows ->
+                            applyBackupTrackingBindings(rows) { createdId ->
+                                // The work's own section comes later and brings its tags.
+                                olderBackups?.works?.plusAssign(createdId)
+                            }
+                        }
+
+'''
+tracking_text = open(BACKUP, encoding='utf-8').read()
+if TRACKING_284 in tracking_text:
+    open(BACKUP, 'w', encoding='utf-8').write(tracking_text.replace(TRACKING_284, TRACKING_GONE, 1))
+else:
+    rep(BACKUP,
+        '''                    // Always merge explicit links and unlinks, including in snapshot-replace mode.
                     // An absent section in a legacy ZIP never clears local tracking state.
                     BackupSection.TRACKING_BINDINGS -> sectionInput
                         .readJsonArray(SyncTrackingBinding.serializer())
@@ -103,9 +143,7 @@ rep(BACKUP,
                         }
 
 ''',
-    '''                    BackupSection.TRACKING_BINDINGS -> CompositeResult.EMPTY
-
-''')
+        TRACKING_GONE)
 
 rep(LIB_BACKUP, 'import org.skepsun.kototoro.sync.google.data.model.SyncTrackingBinding\n', '')
 rep(LIB_BACKUP,
@@ -167,7 +205,7 @@ rep(SOURCE_UI,
 
 # --- 4b. 2.6.7 moved two pager helpers into AdvancedPagerFrame.kt; the merge kept the old copy --
 PAGER_ANIMATION = 'core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderPageAnimation.kt'
-rep(PAGER_ANIMATION,
+rep_optional(PAGER_ANIMATION,
     '''
 fun resolveAdvancedNavigationProgress(
     anchorPage: Int,
@@ -211,7 +249,7 @@ write(HEADER, text + '\n\nprivate data class HeaderVideoMetadata(val year: Int?,
 
 # --- 4c. the merge left a duplicated body in the local index and kept two video call sites ---
 LOCAL_INDEX = APP + '/local/data/index/LocalMangaIndex.kt'
-rep(LOCAL_INDEX,
+rep_optional(LOCAL_INDEX,
 '        return runCatchingCancellable {\n            val uri = path.toUri()\n            if (uri.scheme == null) {\n                val dir = File(path)\n                val novel = localNovelRepositoryProvider.get().getLocalNovel(dir, withDetails)\n                if (novel != null) return@runCatchingCancellable novel\n                LocalContentParser(dir).getContent(withDetails)\n            } else {\n                // A downloaded folder keeps the remote url in its manga, so the indexed path is the location.\n                (localContentRepositoryProvider.get().getLinkedVideoDirectoryContent(uri, withDetails)\n                    ?: LocalContentParser(uri).getContent(withDetails)).copy(storageUri = uri)\n            }\n        }.onFailure {\n            it.printStackTraceDebug()\n        }.getOrNull()?.let { content ->\n            if (content.manga.id == mangaId) content else content.copy(manga = content.manga.copy(id = mangaId))\n        }\n        if (path == null) {\n            return null\n        }\n    return runCatchingCancellable {\n        val uri = path.toUri()\n        if (uri.scheme == null) {\n            val dir = File(path)\n            LocalContentParser(dir).getContent(withDetails)\n        } else {\n            // A downloaded folder keeps the remote url in its manga, so the indexed path is the location.\n            LocalContentParser(uri).getContent(withDetails).copy(storageUri = uri)\n        }\n    }.onFailure {\n        it.printStackTraceDebug()\n    }.getOrNull()\n}\n',
 '        return runCatchingCancellable {\n            val uri = path.toUri()\n            if (uri.scheme == null) {\n                val dir = File(path)\n                LocalContentParser(dir).getContent(withDetails)\n            } else {\n                // A downloaded folder keeps the remote url in its manga, so the indexed path is the location.\n                LocalContentParser(uri).getContent(withDetails).copy(storageUri = uri)\n            }\n        }.onFailure {\n            it.printStackTraceDebug()\n        }.getOrNull()\n}\n')
 
