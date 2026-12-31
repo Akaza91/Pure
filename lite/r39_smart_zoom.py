@@ -51,6 +51,7 @@ ROW = """        item {
 
 RESTORE = [
     'app/src/pure/assets/models/smart_zoom.weights',
+    'core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderTapGrid.kt',
     'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomTextModel.kt',
     'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomNative.kt',
 ]
@@ -96,7 +97,7 @@ def restore_detector():
     sha = read(sha_file).strip()
     failures = 0
     for path in RESTORE:
-        if os.path.exists(path):
+        if os.path.exists(path) and path.endswith('smart_zoom.weights'):
             continue
         result = subprocess.run(['git', 'checkout', sha, '--', path], capture_output=True, text=True)
         if result.returncode == 0:
