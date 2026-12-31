@@ -8,6 +8,7 @@ live in a flavor source set this build removes. Take the engine instead, and put
 this build's reader sheet can show it: the Layout tab, next to the two-page options.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -204,12 +205,20 @@ def main():
         "                    smartZoomModel = smartZoomModel,\n",
         'smart zoom model passed to the reader root', failures)
 
-    failures = replace(
-        ACTIVITY,
-        "    lateinit var composeReaderController: ComposeReaderController\n",
-        "    @Inject\n    lateinit var smartZoomModel: SmartZoomTextModel\n\n"
-        "    lateinit var composeReaderController: ComposeReaderController\n",
-        'smart zoom model injected in the reader activity', failures)
+    text = read(ACTIVITY) if os.path.exists(ACTIVITY) else ''
+    if 'lateinit var smartZoomModel' in text:
+        print('r39: the reader activity already holds the model')
+    elif re.search(r'^\s*(private )?lateinit var composeReaderController: ComposeReaderController',
+                   text, re.M):
+        text = re.sub(
+            r'^(\s*)((?:private )?lateinit var composeReaderController: ComposeReaderController)',
+            r'\1@Inject\n\1lateinit var smartZoomModel: SmartZoomTextModel\n\n\1\2',
+            text, count=1, flags=re.M)
+        write(ACTIVITY, text)
+        print('r39: smart zoom model injected in the reader activity')
+    else:
+        print('r39: no anchor for the controller field in ReaderActivity.kt')
+        failures += 1
 
     failures = replace(
         ACTIVITY,
