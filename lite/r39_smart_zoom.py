@@ -9,6 +9,7 @@ this build's reader sheet can show it: the Layout tab, next to the two-page opti
 """
 import os
 import shutil
+import subprocess
 import sys
 
 CORE = 'core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptions.kt'
@@ -47,6 +48,12 @@ ROW = """        item {
 """
 
 
+RESTORE = [
+    'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomTextModel.kt',
+    'app/src/main/kotlin/org/skepsun/kototoro/reader/translate/domain/SmartZoomNative.kt',
+]
+
+
 def read(path):
     with open(path, encoding='utf-8') as handle:
         return handle.read()
@@ -58,6 +65,9 @@ def write(path, text):
 
 
 def replace(path, old, new, what, failures, count=1):
+    if not os.path.exists(path):
+        print('r39: no such file for %s: %s' % (what, path))
+        return failures + 1
     text = read(path)
     if old not in text:
         print('r39: anchor missing for %s in %s' % (what, os.path.basename(path)))
@@ -67,8 +77,28 @@ def replace(path, old, new, what, failures, count=1):
     return failures
 
 
-def main():
+def restore_detector():
+    """The translation strip removes reader/translate, and 2.8.4 keeps the detector there."""
+    sha_file = '/tmp/upstream_sha'
+    if not os.path.exists(sha_file):
+        print('r39: no upstream sha recorded')
+        return 1
+    sha = read(sha_file).strip()
     failures = 0
+    for path in RESTORE:
+        if os.path.exists(path):
+            continue
+        result = subprocess.run(['git', 'checkout', sha, '--', path], capture_output=True, text=True)
+        if result.returncode == 0:
+            print('r39: restored %s' % os.path.basename(path))
+        else:
+            print('r39: could not restore %s: %s' % (path, result.stderr.strip()[:160]))
+            failures += 1
+    return failures
+
+
+def main():
+    failures = restore_detector()
 
     for path in (CORE, SHEET, ROOT, CONTROLLER, ACTIVITY, GRADLE, MODEL):
         print('r39: %s %s' % ('found' if os.path.exists(path) else 'MISSING', path))
@@ -82,7 +112,7 @@ def main():
         print('r39: no weights at ' + WEIGHTS_SRC)
         failures += 1
 
-    text = read(GRADLE)
+    text = read(GRADLE) if os.path.exists(GRADLE) else ''
     if PACKAGING_RULE in text:
         write(GRADLE, text.replace(PACKAGING_RULE, '', 1))
         print('r39: kept libsmart_zoom.so in the APK')
@@ -90,7 +120,7 @@ def main():
         print('r39: the smart zoom packaging rule is not the shape expected')
         failures += 1
 
-    text = read(MODEL)
+    text = read(MODEL) if os.path.exists(MODEL) else ''
     if LOAD_OLD in text:
         write(MODEL, text.replace(LOAD_OLD, LOAD_NEW, 1))
         print('r39: the model loads the weights with its own engine')
