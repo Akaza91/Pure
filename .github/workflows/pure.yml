@@ -92,11 +92,13 @@ jobs:
       - name: Diagnose reader sheet
         if: always()
         run: |
-          echo '=== core-ui sheet file'; ls -l core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ReaderDestinationOptionsSheet.kt 2>&1
-          echo '=== app sheet refs'; grep -n 'ReaderDestinationOptionsSheet\|smartZoom\|ReaderOptionsTab(' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt | head -20
-          echo '=== app sheet lines'; wc -l app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt
-          echo '=== smartZoom in tree'; grep -rln 'smartZoom' core-ui/src app/src/main/kotlin | head -20
-          echo '=== sheet modes tag'; grep -rn 'reader-options-modes\|reader-smart-zoom' core-ui/src app/src/main/kotlin | head -5
+          set +e
+          echo '=== core-ui sheet'; ls -l core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ReaderDestinationOptionsSheet.kt 2>&1 || true
+          echo '=== app sheet lines'; wc -l app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt 2>&1 || true
+          echo '=== app sheet head'; sed -n '1,12p' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt 2>&1 || true
+          echo '=== app sheet refs'; grep -n 'ReaderDestinationOptionsSheet' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt 2>&1 | head -5 || true
+          echo '=== smartZoom files'; grep -rln 'smartZoom' core-ui/src app/src/main/kotlin 2>&1 | head -20 || true
+          echo '=== restore log'; grep -n 'ComposeReaderOptionsSheet' lite/restore_upstream.py | head -3 || true
 
       - name: Build APK
         env:
