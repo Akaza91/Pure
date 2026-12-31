@@ -389,6 +389,11 @@ run_patch r38_merge_hybrids lite/r38_merge_hybrids.py
 git add -A
 git commit -q -m "a faster chapter queue" || true
 
+### r39: the smart zoom detector 2.8.4 ships, with its switch in the reader sheet
+run_patch r39_smart_zoom lite/r39_smart_zoom.py
+git add -A
+git commit -q -m "smart zoom" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
