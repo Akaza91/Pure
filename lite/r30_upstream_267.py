@@ -273,7 +273,7 @@ rep(APP + '/main/ui/MainActivity.kt',
 ''')
 
 # --- 5. the base really is 2.6.7 and the app he has is still in place ---------------------
-need(DB, 'DATABASE_VERSION = 96')  # 2.8.2 base (was 93 on 2.6.7)
+need(DB, 'DATABASE_VERSION = 98')  # 2.8.4 base (96 on 2.8.2, 93 on 2.6.7)
 need(SETTINGS, 'translate_storage_path')
 need(CACHE, 'fun relocateTo(target: File): Int')
 need(ACTIVITY, 'مكان ملفات الترجمة')
