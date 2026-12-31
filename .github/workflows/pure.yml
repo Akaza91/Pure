@@ -89,26 +89,25 @@ jobs:
         if: always()
         run: python3 lite/pure_identity.py
 
-      - name: Publish the post-chain tree
-        if: always()
-        run: |
-          git config user.email build@local
-          git config user.name build
-          git checkout -q --orphan chain-tree-slice || true
-          git rm -rq --cached . || true
-          git add app/src/main/kotlin/org/skepsun/kototoro/reader app/src/main/kotlin/org/skepsun/kototoro/core core-ui/src app/build.gradle app/src/main/assets 2>/dev/null || true
-          git commit -q -m "post-chain tree slice" || true
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/chain-tree
-
       - name: Diagnose reader sheet
         if: always()
         run: |
           set +e
-          echo '=== callbacks construction'; grep -rn 'ComposeReaderOptionsCallbacks(' app/src/main/kotlin | head -5
-          echo '=== state construction'; grep -rn 'ComposeReaderOptionsState(' app/src/main/kotlin | head -5
-          echo '=== smartZoom in app'; grep -rn 'smartZoom' app/src/main/kotlin | head -20
-          echo '=== callbacks file'; grep -rn -A3 'onDoublePageChanged =' app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderActivityScaffold.kt | head -20
-          echo '=== layout page 470-500'; sed -n '470,500p' core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptions.kt
+          A=app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptionsSheet.kt
+          C=core-ui/src/commonMain/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderOptions.kt
+          R=app/src/main/kotlin/org/skepsun/kototoro/reader/ui/ReaderActivity.kt
+          S=app/src/main/kotlin/org/skepsun/kototoro/reader/ui/compose/ComposeReaderScreenRoot.kt
+          echo '=== sheet 60-140'; sed -n '60,140p' "$A"
+          echo '=== core state 110-130'; sed -n '110,130p' "$C"
+          echo '=== core callbacks 160-175'; sed -n '160,175p' "$C"
+          echo '=== core strings 245-265'; sed -n '245,265p' "$C"
+          echo '=== core layout 400-430'; sed -n '400,430p' "$C"
+          echo '=== core two pages'; grep -n 'sectionTwoPages' "$C" | head -3
+          echo '=== RA callbacks 395,415'; sed -n '395,415p' "$R"
+          echo '=== RA state 1150,1180'; sed -n '1150,1180p' "$R"
+          echo '=== tap grid'; grep -n 'ComposeReaderTapGrid' "$S" "$R" | head -5
+          echo '=== smartZoom anywhere'; grep -rn 'smartZoom' "$A" "$C" "$R" "$S" | head -10
+          echo '=== options strings ctor'; grep -n -A6 'ReaderOptionsStrings(' "$A" | head -20
 
       - name: Build APK
         env:
