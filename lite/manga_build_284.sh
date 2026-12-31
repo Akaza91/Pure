@@ -399,6 +399,11 @@ run_patch r40_smart_zoom_so lite/r40_smart_zoom_so.py
 git add -A
 git commit -q -m "the smart zoom engine library" || true
 
+### r41: the switch reaches the reader's gestures, not just the sheet
+run_patch r41_smart_zoom_state lite/r41_smart_zoom_state.py
+git add -A
+git commit -q -m "the smart zoom switch reaches the reader" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
