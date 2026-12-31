@@ -55,6 +55,14 @@ RESTORE = [
 ]
 
 
+FAILED = []
+
+
+def note(message):
+    print('r39: ' + message)
+    FAILED.append(message)
+
+
 def read(path):
     with open(path, encoding='utf-8') as handle:
         return handle.read()
@@ -67,11 +75,11 @@ def write(path, text):
 
 def replace(path, old, new, what, failures, count=1):
     if not os.path.exists(path):
-        print('r39: no such file for %s: %s' % (what, path))
+        note('no such file for %s: %s' % (what, path))
         return failures + 1
     text = read(path)
     if old not in text:
-        print('r39: anchor missing for %s in %s' % (what, os.path.basename(path)))
+        note('anchor missing for %s in %s' % (what, os.path.basename(path)))
         return failures + 1
     write(path, text.replace(old, new, count))
     print('r39: %s' % what)
@@ -261,6 +269,8 @@ def main():
         callback + "                    onAnimationChanged = { animation ->\n",
         'smart zoom callback in the reader activity', failures)
 
+    if FAILED:
+        print('r39 failed: ' + ' | '.join(FAILED))
     return 1 if failures else 0
 
 
