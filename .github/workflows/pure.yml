@@ -94,8 +94,10 @@ jobs:
         run: |
           git config user.email build@local
           git config user.name build
-          git add -A -- . ':!pure'
-          git commit -q -m "post-chain tree" || true
+          git checkout -q --orphan chain-tree-slice || true
+          git rm -rq --cached . || true
+          git add app/src/main/kotlin/org/skepsun/kototoro/reader app/src/main/kotlin/org/skepsun/kototoro/core core-ui/src app/build.gradle app/src/main/assets 2>/dev/null || true
+          git commit -q -m "post-chain tree slice" || true
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/chain-tree
 
       - name: Diagnose reader sheet
