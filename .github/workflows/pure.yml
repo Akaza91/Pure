@@ -175,7 +175,8 @@ jobs:
               dex = b''.join(z.read(n) for n in names if n.startswith('classes') and n.endswith('.dex'))
               arsc = z.read('resources.arsc')
           want = [b'models/smart_zoom.weights', b'smart_zoom', b'DuplicateFavouriteViewModel']
-          want_arsc = [b'This may already be in your library', b'Possible match in favourites']
+          want_arsc = [b'This may already be in your library', b'Possible match in favourites',
+                      b'Allows to continue reading in a one click']
           missing = [w.decode() for w in want if w not in dex]
           missing += [w.decode() for w in want_arsc if w not in arsc]
           print('dex strings present:', [w.decode() for w in want if w in dex])
