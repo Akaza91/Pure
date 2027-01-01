@@ -143,6 +143,9 @@ ASKING = """            val pendingDuplicateResult = if (pendingDuplicateCheck &
             }
 """
 
+READING_LABEL_CALL = 'org.skepsun.kototoro.migration.ui.duplicates.readingLabel(row),'
+READING_LABEL_LOCAL = '@Composable\nprivate fun duplicateReadingLabel(row: org.skepsun.kototoro.migration.data.LibraryRow): String {\n    val chapter = row.historyChapterNumber\n    val percent = row.historyPercent ?: 0f\n    return when {\n        chapter != null -> stringResource(\n            R.string.duplicate_read_to,\n            if (chapter % 1f == 0f) chapter.toInt().toString() else chapter.toString(),\n        )\n        percent > 0f -> stringResource(R.string.duplicate_read_percent, (percent.coerceIn(0f, 1f) * 100).toInt().coerceAtLeast(1))\n        else -> stringResource(R.string.duplicate_unread)\n    }\n}\n'
+
 DONT_ASK = """            TvTextButton(
                 onClick = {
                     viewModel.disableCheck()
@@ -200,6 +203,16 @@ def main():
 
     # --- it always asks -----------------------------------------------------
     replace(SHEET, DONT_ASK, '', 'no "Don\'t ask again" link')
+    # The reading label sits in the duplicates screen, which this build does not carry; keep the
+    # same label here rather than dropping the line from the card.
+    if os.path.exists(SHEET) and READING_LABEL_CALL in read(SHEET):
+        write(SHEET, read(SHEET).replace(READING_LABEL_CALL, 'duplicateReadingLabel(row),', 1)
+              + '\n' + READING_LABEL_LOCAL)
+        print('r42: the reading label moves into the sheet')
+    elif os.path.exists(SHEET) and 'duplicateReadingLabel(row),' in read(SHEET):
+        print('r42: the reading label is already in the sheet')
+    else:
+        note('no reading label call to move into the sheet')
     replace(
         VIEW_MODEL,
         "    fun disableCheck() {\n        settings.isDuplicateCheckEnabled = false\n    }\n",
