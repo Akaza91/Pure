@@ -24,11 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Checkout upstream Kototoro v2.8.4
+      - name: Checkout upstream Kototoro v2.8.5
         uses: actions/checkout@v5
         with:
           repository: Kototoro-app/Kototoro
-          ref: v2.8.4
+          ref: v2.8.5
           fetch-depth: 0
           submodules: recursive
 
@@ -130,6 +130,12 @@ jobs:
             -PRELEASE_KEY_ALIAS=pure \
             -PRELEASE_KEY_PASSWORD="$KEYSTORE_PASSWORD" \
             > /tmp/build.log 2>&1 || {
+              {
+                echo '### Kotlin errors'
+                echo '```'
+                grep -E "^e: |error:|What went wrong|Execution failed" -A3 /tmp/build.log | head -80 | cut -c1-260
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
               grep -E "^e: |error:|What went wrong|Execution failed" -A4 /tmp/build.log | head -150 | cut -c1-400
               tail -30 /tmp/build.log | cut -c1-400
               exit 1
