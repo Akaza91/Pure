@@ -167,13 +167,17 @@ jobs:
           with zipfile.ZipFile(apk) as z:
               names = z.namelist()
               dex = b''.join(z.read(n) for n in names if n.startswith('classes') and n.endswith('.dex'))
-          want = [b'models/smart_zoom.weights', b'smart_zoom']
+              arsc = z.read('resources.arsc')
+          want = [b'models/smart_zoom.weights', b'smart_zoom', b'DuplicateFavouriteViewModel']
+          want_arsc = [b'This may already be in your library', b'Possible match in favourites']
           missing = [w.decode() for w in want if w not in dex]
+          missing += [w.decode() for w in want_arsc if w not in arsc]
           print('dex strings present:', [w.decode() for w in want if w in dex])
+          print('resource strings present:', [w.decode() for w in want_arsc if w in arsc])
           print('weights in apk:', 'assets/models/smart_zoom.weights' in names)
           print('engine in apk:', 'lib/arm64-v8a/libsmart_zoom.so' in names)
           if missing:
-              print('MISSING FROM DEX: ' + ', '.join(missing))
+              print('MISSING FROM THE APK: ' + ', '.join(missing))
               sys.exit(1)
           PY
 
