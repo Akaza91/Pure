@@ -404,6 +404,11 @@ run_patch r41_smart_zoom_state lite/r41_smart_zoom_state.py
 git add -A
 git commit -q -m "the smart zoom switch reaches the reader" || true
 
+### r42: the duplicate-in-library notice and sheet on the details page
+run_patch r42_duplicate_favourite lite/r42_duplicate_favourite.py
+git add -A
+git commit -q -m "the duplicate in library notice and sheet" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
