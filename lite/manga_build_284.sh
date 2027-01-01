@@ -409,6 +409,11 @@ run_patch r42_duplicate_favourite lite/r42_duplicate_favourite.py
 git add -A
 git commit -q -m "the duplicate in library notice and sheet" || true
 
+### r43: the built-in local manga source opens the local library (2.8.5)
+run_patch r43_local_manga_source lite/r43_local_manga_source.py
+git add -A
+git commit -q -m "the local manga source opens the local library" || true
+
 ### Keep only Arabic and English resources
 cat > /tmp/loc.py <<'PYEOF'
 import re
